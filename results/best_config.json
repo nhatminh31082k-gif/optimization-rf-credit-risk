@@ -1,0 +1,75 @@
+{
+  "problem_constraints": {
+    "max_latency_ms": 20.0,
+    "max_fpr": 0.22,
+    "cost_fn_weight": 5.0,
+    "cost_fp_weight": 1.0
+  },
+  "best_method": "Optuna TPE",
+  "best_params": {
+    "n_estimators": 71,
+    "max_depth": 21,
+    "min_samples_split": 16,
+    "min_samples_leaf": 19,
+    "max_features": 0.3589,
+    "class_weight_pos": 4.112,
+    "decision_threshold": 0.4592
+  },
+  "cv_metrics": {
+    "f2_cv": 0.5973,
+    "fpr_cv": 0.2184,
+    "roc_auc_cv": 0.7827,
+    "pr_auc_cv": 0.5558,
+    "expected_cost_cv": 0.5605,
+    "latency_ms": 17.09,
+    "penalized_obj": 0.4027,
+    "is_feasible": true
+  },
+  "test_metrics": {
+    "f2_test": 0.586,
+    "fpr_test": 0.2166,
+    "precision_test": 0.4533,
+    "recall_test": 0.6323,
+    "roc_auc_test": 0.7728,
+    "pr_auc_test": 0.5473,
+    "expected_cost_test": 0.5753,
+    "total_cost_test": 3452,
+    "latency_ms_test": 17.0,
+    "is_feasible_test": true,
+    "confusion_matrix": {
+      "tn": 3661,
+      "fp": 1012,
+      "fn": 488,
+      "tp": 839
+    }
+  },
+  "stability_5seeds": {
+    "seeds": [
+      42,
+      100,
+      2024,
+      777,
+      999
+    ],
+    "f2_mean": 0.5862,
+    "f2_std": 0.0034,
+    "latency_ms_mean": 16.37,
+    "latency_ms_std": 0.38,
+    "fpr_mean": 0.2134,
+    "feasible_rate": 1.0
+  },
+  "comparison_highlights": {
+    "feasible_trials_random_search": 3,
+    "feasible_trials_optuna_tpe": 19,
+    "f2_test_baseline": 0.4033,
+    "f2_test_random_search": 0.5795,
+    "f2_test_optuna_tpe": 0.586,
+    "f2_gain_vs_baseline": 0.1827,
+    "f2_gain_vs_random_search": 0.0064,
+    "expected_cost_baseline": 0.7447,
+    "expected_cost_optuna_tpe": 0.5753,
+    "cost_reduction_pct_vs_baseline": 22.74,
+    "latency_ms_baseline": 27.35,
+    "latency_ms_optuna_tpe": 17.0
+  }
+}
