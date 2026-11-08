@@ -1,0 +1,57 @@
+"""Global configuration, optimization bounds, constraints, and paths."""
+
+from pathlib import Path
+
+# Project paths
+ROOT_DIR = Path(__file__).resolve().parent.parent
+DATA_PATH = ROOT_DIR / "data" / "credit_risk_uci.csv"
+RESULTS_DIR = ROOT_DIR / "results"
+FIGURES_DIR = ROOT_DIR / "figures"
+
+# Reproducibility and data split
+SEED = 42
+TEST_SIZE = 0.2
+CV_FOLDS = 3
+STABILITY_SEEDS = [42, 100, 2024, 777, 999]
+
+# Optimization budget
+N_TRIALS = 40
+
+# Hard practical constraints: g1(x) <= 0 and g2(x) <= 0
+MAX_LATENCY_MS = 20.0
+MAX_FPR = 0.22
+
+# Penalty coefficients for F_penalized(x)
+LAMBDA_LATENCY = 5.0
+LAMBDA_FPR = 10.0
+
+# Asymmetric financial loss weights: Cost = (5 * FN + 1 * FP) / N
+COST_FN = 5.0
+COST_FP = 1.0
+
+# Inference latency benchmarking settings (batch = 6,000 customers)
+N_LATENCY_RUNS = 5
+LATENCY_BATCH_SIZE = 6000
+N_JOBS = -1
+
+# Decision variable bounds Omega (7 decision variables)
+SEARCH_SPACE = {
+    "n_estimators": {"type": "int", "low": 50, "high": 250},
+    "max_depth": {"type": "int", "low": 4, "high": 25},
+    "min_samples_split": {"type": "int", "low": 2, "high": 30},
+    "min_samples_leaf": {"type": "int", "low": 1, "high": 20},
+    "max_features": {"type": "float", "low": 0.2, "high": 1.0},
+    "class_weight_pos": {"type": "float", "low": 1.0, "high": 6.0},
+    "decision_threshold": {"type": "float", "low": 0.20, "high": 0.80},
+}
+
+# Default Random Forest Baseline configuration
+BASELINE_CONFIG = {
+    "n_estimators": 100,
+    "max_depth": None,
+    "min_samples_split": 2,
+    "min_samples_leaf": 1,
+    "max_features": "sqrt",
+    "class_weight_pos": None,
+    "decision_threshold": 0.50,
+}
