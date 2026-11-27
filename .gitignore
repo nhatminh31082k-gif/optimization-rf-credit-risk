@@ -16,9 +16,6 @@ env/
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints/
 
-# Blueprint (agent specification only, excluded from repo tracking)
-PROJECT_BLUEPRINT_FOR_AGENT.md
-
 # OS / Editor files
 .DS_Store
 Thumbs.db
