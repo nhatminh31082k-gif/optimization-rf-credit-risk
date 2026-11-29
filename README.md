@@ -204,7 +204,7 @@ optimization-rf-credit-risk/
 │   ├── 01_eda_and_baseline.ipynb           # EDA dữ liệu UCI & đối chứng Baseline_Default vs Baseline_Balanced
 │   └── 02_optimization_analysis.ipynb      # Tổng hợp 3-seed HPO, kiểm chứng startup trials & 4 biểu đồ
 ├── report/
-│   ├── BAO_CAO_BAI_TAP_LON.pdf             # Báo cáo hoàn chỉnh chuẩn VLU (17 trang: Bìa, Lời cảm ơn, Mục lục, 12 trang nội dung chính, 2 trang Phụ lục)
+│   ├── BAO_CAO_BAI_TAP_LON.pdf             # Báo cáo hoàn chỉnh chuẩn VLU (17 trang: Bìa, Lời cảm ơn, Mục lục, 12 trang Chương 1–8, 2 trang Phụ lục)
 │   └── SLIDE_BAO_VE.pdf                    # 7 slides bảo vệ đồ án (bản nộp PDF)
 ├── results/
 │   ├── best_config.json                    # Cấu hình thắng chọn động, chỉ số 3-seed/5-seed & kiểm chứng startup
