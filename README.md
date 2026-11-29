@@ -204,12 +204,8 @@ optimization-rf-credit-risk/
 │   ├── 01_eda_and_baseline.ipynb           # EDA dữ liệu UCI & đối chứng Baseline_Default vs Baseline_Balanced
 │   └── 02_optimization_analysis.ipynb      # Tổng hợp 3-seed HPO, kiểm chứng startup trials & 4 biểu đồ
 ├── report/
-│   ├── BAO_CAO_BAI_TAP_LON.pdf             # Báo cáo kỹ thuật hoàn chỉnh (10 trang, bản nộp PDF)
-│   ├── BAO_CAO_BAI_TAP_LON.docx            # Bản nguồn Word của báo cáo kỹ thuật
-│   ├── BAO_CAO_BAI_TAP_LON.md              # Bản nguồn Markdown (7 chương + Phụ lục)
-│   ├── SLIDE_BAO_VE.pdf                    # 7 slides bảo vệ đồ án (bản nộp PDF)
-│   ├── SLIDE_BAO_VE.pptx                   # Bản nguồn PowerPoint (7 slides)
-│   └── SLIDE_OUTLINE.md                    # Dàn ý 7 slides thuyết trình + kịch bản & lệnh demo 5–7 phút
+│   ├── BAO_CAO_BAI_TAP_LON.pdf             # Báo cáo kỹ thuật hoàn chỉnh (12 trang: bìa chuẩn VLU, 9 trang nội dung, 2 trang phụ lục)
+│   └── SLIDE_BAO_VE.pdf                    # 7 slides bảo vệ đồ án (bản nộp PDF)
 ├── results/
 │   ├── best_config.json                    # Cấu hình thắng chọn động, chỉ số 3-seed/5-seed & kiểm chứng startup
 │   ├── opt_multiseed_runs.csv              # Kết quả chi tiết từng optimization seed [42, 100, 2024]
