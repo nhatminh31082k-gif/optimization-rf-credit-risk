@@ -14,9 +14,9 @@
     "max_depth": 8,
     "min_samples_split": 2,
     "min_samples_leaf": 12,
-    "max_features": 0.5786,
-    "class_weight_pos": 5.3094,
-    "decision_threshold": 0.5392
+    "max_features": 0.578600781509707,
+    "class_weight_pos": 5.3093980220835455,
+    "decision_threshold": 0.5392497821949374
   },
   "cv_metrics_rep_seed": {
     "f2_cv": 0.5942,

@@ -83,7 +83,7 @@ trong đó $\lambda_1 = 5.0$ và $\lambda_2 = 10.0$. Nghiệm tốt nhất của
 - **Giấy phép sử dụng (License):** **`CC BY 4.0`** (Creative Commons Attribution 4.0 International).
 - **Trích dẫn học thuật:** I-Cheng Yeh & Che-hui Lien (2009), *"The comparisons of data mining techniques for the predictive accuracy of probability of default of credit card clients"*, *Expert Systems with Applications*, 36(2), 2473–2480.
 - **Quy mô & đặc điểm:** [`data/credit_risk_uci.csv`](data/credit_risk_uci.csv) (~2.73 MB), **30.000 khách hàng**, 23 biến đặc trưng (`x1`–`x23`), 1 biến mục tiêu `y` (`target`), **0 giá trị khuyết**. Lớp vỡ nợ chiếm **6.636 / 30.000 (22.12%)**, tỷ lệ mất cân bằng `3.52 : 1`.
-- **Chống rò rỉ dữ liệu:** Stratified Train/Test Split `80% / 20%` (`SEED = 42`) $\rightarrow$ **24.000** mẫu Train (dùng cho 3-Fold Stratified CV và quét độ nhạy ngưỡng OOF) và **6.000** mẫu Test độc lập (khóa chặt, chỉ đánh giá cuối cùng). Xem chi tiết schema và script tải lại tại [`data/README.md`](data/README.md).
+- **Tiền xử lý & Chống rò rỉ dữ liệu (`src/data_loader.py`):** Loại bỏ cột định danh (nếu có), chuẩn hóa nhãn `y -> target` (`int64`), xác nhận 0 giá trị khuyết, ép kiểu đặc trưng `float32` (không cần feature scaling do Random Forest bất biến đơn điệu, tránh rò rỉ thống kê giữa Train/Test), sau đó chia Stratified Train/Test `80% / 20%` (`SEED = 42`) $\rightarrow$ **24.000** mẫu Train (dùng cho 3-Fold Stratified CV và quét độ nhạy ngưỡng OOF) và **6.000** mẫu Test độc lập (khóa chặt, chỉ đánh giá cuối cùng). Xem chi tiết schema, quy trình tiền xử lý và script tải lại tại [`data/README.md`](data/README.md).
 
 ---
 
@@ -92,8 +92,10 @@ trong đó $\lambda_1 = 5.0$ và $\lambda_2 = 10.0$. Nghiệm tốt nhất của
 So sánh công bằng **4 phương pháp** trên cùng dữ liệu, cùng 3-Fold Stratified CV và cùng giao thức đánh giá:
 1. **`Baseline_Default`:** Random Forest mặc định (`n_estimators=100, max_depth=None, min_samples_split=2, min_samples_leaf=1, max_features='sqrt', class_weight=None, tau=0.50`).
 2. **`Baseline_Balanced`:** Random Forest mặc định có bật cân bằng trọng số lớp (`class_weight='balanced', tau=0.50`), dùng để tách bạch đóng góp thực sự của HPO so với chỉ cân bằng trọng số đơn giản.
-3. **`Random Search` (3 seeds × 40 trials):** Lấy mẫu ngẫu nhiên đồng đều trên $\Omega$ với `optuna.samplers.RandomSampler(seed=s)` trên 3 optimization seeds `OPT_SEEDS = [42, 100, 2024]`.
-4. **`Optuna TPE` (3 seeds × 40 trials):** Tối ưu hóa Bayes đa biến với `optuna.samplers.TPESampler(seed=s, multivariate=True)` trên cùng 3 seeds `OPT_SEEDS = [42, 100, 2024]`.
+3. **`Random Search` (3 seeds × 40 trials):** Lấy mẫu ngẫu nhiên đồng đều độc lập $x^{(t)} \sim \mathcal{U}(\Omega)$ với `optuna.samplers.RandomSampler(seed=s)` trên 3 optimization seeds `OPT_SEEDS = [42, 100, 2024]` làm mốc tối ưu không có mô hình thay thế (model-free).
+4. **`Optuna TPE` (3 seeds × 40 trials):** Tối ưu hóa Bayes tuần tự với `optuna.samplers.TPESampler(seed=s, multivariate=True)` trên cùng 3 seeds `OPT_SEEDS = [42, 100, 2024]`:
+   - **Input / Output:** Nhận lịch sử đánh giá $\mathcal{D}_{t-1} = \{(x^{(i)}, F_{\text{penalized}}(x^{(i)}))\}$ trên miền hỗn hợp nguyên–thực $\Omega$, xuất đề xuất ứng viên mới $x^{(t)} \in \Omega$ tối ưu kỳ vọng cải thiện (Expected Improvement).
+   - **Nguyên lý hoạt động:** Sau 10 startup trials khởi động giống hệt Random Search, TPE tách lịch sử theo ngưỡng phân vị $\gamma$ thành hai ước lượng mật độ hạt nhân đa biến $l(x) = p(x \mid y < y^*)$ (nhóm nghiệm tốt) và $g(x) = p(x \mid y \ge y^*)$ (nhóm nghiệm kém/vi phạm), rồi chọn $x^{(t)} = \arg\max_{x \in \Omega} l(x)/g(x)$. Tùy chọn `multivariate=True` giúp mô hình học đồng thời hai cặp tương quan sống còn: `(n_estimators, max_depth, min_samples_leaf)` để khóa $\text{TotalNodes} \le 100{,}000$ và `(class_weight_pos, decision_threshold)` để giữ $\text{FPR} \le 0.22$.
 
 **Đảm bảo công bằng & tái lập tuyệt đối:**
 - Phương pháp chiến thắng được chọn **tự động (không hardcode)** theo trung bình `f2_cv` khả thi cao nhất qua 3 optimization seeds (`select_winning_method` trong `src/evaluate.py`).
@@ -131,6 +133,12 @@ So sánh công bằng **4 phương pháp** trên cùng dữ liệu, cùng 3-Fold
 - **Tách bạch đóng góp của HPO:** `Baseline_Balanced` tụt xuống $F_{2,\text{test}} = 0.3819$ và phình lên `770,807` nút, chứng minh việc chỉ chỉnh trọng số lớp mà bỏ qua điều chuẩn lá + tối ưu ngưỡng $\tau$ hoàn toàn thất bại.
 - **Phát hiện *Constraint Generalization Gap*:** Tại `seed=42`, Optuna TPE đẩy $\text{FPR}_{\text{CV}} = 0.2190$ quá sát biên `0.2200` (slack chỉ `-0.0010`), nên sang tập Test nhích nhẹ lên `0.2251` (`is_feasible_test = False`), trong khi ở `seed=100` ($\text{FPR}_{\text{CV}} = 0.2058$, biên đệm rộng hơn), Optuna TPE giữ vững khả thi trên cả tập Test (`FPR_test = 0.2084 <= 0.22`, `total_nodes_test = 25,554 <= 100,000`). Do đó khi triển khai thực tế, cần đặt **biên an toàn ràng buộc** (ví dụ `MAX_FPR_CV = 0.20`, `MAX_NODES_CV = 80,000`).
 
+### 5.4. Quyết định Nghiệm Cuối cùng (Final Decision)
+- **Phương pháp tối ưu được chọn:** **Optuna Multivariate TPE** (thắng nhất quán 3/3 seeds, $F_{2,\text{test}} = 0.5835 \pm 0.0041$, tỷ lệ khả thi `47.50%`, nhanh hơn `26.3%` so với Random Search và vượt xa cả hai Baseline).
+- **Lựa chọn cấu hình theo kịch bản triển khai thực tế:**
+  - *Ưu tiên tối đa $F_2$-score và cắt giảm tổn thất tài chính (chấp nhận thẩm định nhẹ quanh biên FPR 22.5%):* Chọn cấu hình **`Optuna TPE (seed=42)`** (`n_est=87, depth=8, split=2, leaf=12, feat=0.5786, w_pos=5.3094, tau=0.5392`) — đạt **$F_{2,\text{test}} = 0.5882$**, giảm **22.85%** chi phí (`4,468 -> 3,447`), nén **96.73%** số nút cây (`22,669` nút, độ trễ 1T `21.02 ms`).
+  - *Bắt buộc tuân thủ trần cứng $\text{FPR} \le 0.22$ trên dữ liệu production mới:* Chọn cấu hình **`Optuna TPE (seed=100)`** (`n_est=142, depth=7, split=5, leaf=10, feat=0.8958, w_pos=2.3999, tau=0.3801`) — thỏa mãn đồng thời cả hai ràng buộc trên tập Test (`FPR_test = 0.2084 <= 0.22`, `total_nodes_test = 25,554 <= 100,000`, $F_{2,\text{test}} = 0.5810$, giảm `22.14%` chi phí so với `Baseline_Default`), hoặc tối ưu lại với biên đệm an toàn `MAX_FPR_CV = 0.20`.
+
 ---
 
 ## 6. Trực quan hóa Kết quả (Visualizations)
@@ -152,7 +160,7 @@ So sánh công bằng **4 phương pháp** trên cùng dữ liệu, cùng 3-Fold
 
 ### Bước 1: Chuẩn bị môi trường
 ```bash
-git clone <repository-url>
+git clone https://github.com/nhatminh31082k-gif/optimization-rf-credit-risk.git
 cd optimization-rf-credit-risk
 python -m venv .venv
 # Windows PowerShell:
@@ -196,8 +204,12 @@ optimization-rf-credit-risk/
 │   ├── 01_eda_and_baseline.ipynb           # EDA dữ liệu UCI & đối chứng Baseline_Default vs Baseline_Balanced
 │   └── 02_optimization_analysis.ipynb      # Tổng hợp 3-seed HPO, kiểm chứng startup trials & 4 biểu đồ
 ├── report/
-│   ├── BAO_CAO_BAI_TAP_LON.md              # Báo cáo kỹ thuật (7 chương + Phụ lục)
-│   └── SLIDE_OUTLINE.md                    # Dàn ý 8 slides thuyết trình + kịch bản & hướng dẫn demo
+│   ├── BAO_CAO_BAI_TAP_LON.pdf             # Báo cáo kỹ thuật hoàn chỉnh (10 trang, bản nộp PDF)
+│   ├── BAO_CAO_BAI_TAP_LON.docx            # Bản nguồn Word của báo cáo kỹ thuật
+│   ├── BAO_CAO_BAI_TAP_LON.md              # Bản nguồn Markdown (7 chương + Phụ lục)
+│   ├── SLIDE_BAO_VE.pdf                    # 7 slides bảo vệ đồ án (bản nộp PDF)
+│   ├── SLIDE_BAO_VE.pptx                   # Bản nguồn PowerPoint (7 slides)
+│   └── SLIDE_OUTLINE.md                    # Dàn ý 7 slides thuyết trình + kịch bản & lệnh demo 5–7 phút
 ├── results/
 │   ├── best_config.json                    # Cấu hình thắng chọn động, chỉ số 3-seed/5-seed & kiểm chứng startup
 │   ├── opt_multiseed_runs.csv              # Kết quả chi tiết từng optimization seed [42, 100, 2024]

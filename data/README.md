@@ -62,3 +62,11 @@ print("Saved:", df.shape)  # (30000, 24)
 | `x22` | `PAY_AMT5` | `int64` | `[0 ; 426,529]` | Số tiền đã thanh toán tháng 5/2005 (NT$) |
 | `x23` | `PAY_AMT6` | `int64` | `[0 ; 528,666]` | Số tiền đã thanh toán tháng 4/2005 (NT$) |
 | `y` | `default.payment.next.month` | `int64` | `{0, 1}` | Biến mục tiêu (`1` = Vỡ nợ tháng kế tiếp, `0` = Bình thường); chuẩn hóa thành `target` khi nạp dữ liệu |
+
+## 5. Quy trình Tiền xử lý Dữ liệu (Preprocessing Pipeline)
+Toàn bộ các bước tiền xử lý được đóng gói tái lập trong [`src/data_loader.py`](../src/data_loader.py) (`load_dataset` và `get_train_test_split`) theo nguyên tắc **chống rò rỉ dữ liệu tuyệt đối (Zero Data Leakage)**:
+1. **Loại bỏ cột định danh (nếu tồn tại):** Tự động kiểm tra và loại bỏ các cột chỉ số/định danh không mang thông tin dự báo (`ID`, `Unnamed: 0`, `customer_id`).
+2. **Chuẩn hóa biến mục tiêu:** Đổi tên cột nhãn cuối cùng `y` thành `target` và ép kiểu nhị phân nguyên `int64` (`0` = bình thường, `1` = vỡ nợ).
+3. **Kiểm tra dữ liệu khuyết (Missing Values):** Toàn bộ 30.000 × 24 ô đều đầy đủ (`0` giá trị `NaN`/rỗng), không cần bước điền khuyết (imputation).
+4. **Biểu diễn đặc trưng & Lý do không chuẩn hóa (Feature Scaling):** Chuyển 23 cột đặc trưng (`x1`–`x23`) sang `np.float32` để tối ưu bộ nhớ và tốc độ huấn luyện. Vì mô hình chính là `RandomForestClassifier` (dựa trên cây quyết định phân tách theo thứ tự ngưỡng), thuật toán **bất biến với phép biến đổi đơn điệu** nên không cần `StandardScaler`/`MinMaxScaler`, qua đó vừa giữ nguyên ý nghĩa vật lý của biến vừa tránh hoàn toàn nguy cơ fit scaler rò rỉ thống kê giữa tập Train và Test.
+5. **Tách tập Train/Test độc lập ngay từ đầu:** Sử dụng `train_test_split(..., test_size=0.2, stratify=y, random_state=42)` để tách cố định **24.000 mẫu Train** (5.309 vỡ nợ = 22.12%) và **6.000 mẫu Test** (1.327 vỡ nợ = 22.12%). Tập Test bị khóa hoàn toàn khỏi 3-Fold Stratified CV, quá trình HPO và phân tích độ nhạy ngưỡng OOF.

@@ -1,444 +1,339 @@
-# BÁO CÁO BÀI TẬP LỚN MÔN HỌC: THỰC HÀNH TỐI ƯU HÓA
-
-**Đề tài:** Tối ưu hóa Đồng thời Siêu tham số và Ngưỡng Quyết định cho Mô hình Random Forest trong Quản trị Rủi ro Tín dụng dưới Ràng buộc Chi phí Tài chính và Độ trễ  
-*(Joint Constrained Hyperparameter and Decision Threshold Optimization for Random Forest in Credit Risk Management under Financial Cost and Latency Constraints)*
-
-- **Nhóm bài toán:** Học có giám sát (Supervised Learning – Binary Classification) kết hợp Tối ưu hóa Siêu tham số có Ràng buộc (Constrained Mixed-Integer Nonlinear Optimization).
-- **Bộ dữ liệu chuẩn:** UCI Default of Credit Card Clients (Yeh & Lien, 2009) — 30.000 khách hàng, 23 biến đặc trưng tài chính.
-- **Kho lưu trữ mã nguồn:** `optimization-rf-credit-risk`
-- **Công cụ tối ưu chính:** Optuna Multivariate Tree-structured Parzen Estimator (TPE) đối chiếu với Random Search và Default Random Forest Baseline.
+# TRƯỜNG ĐẠI HỌC VĂN LANG
+## KHOA CÔNG NGHỆ THÔNG TIN — CHUYÊN NGÀNH TRÍ TUỆ NHÂN TẠO
 
 ---
 
-## TÓM TẮT ĐIỀU HÀNH (EXECUTIVE SUMMARY)
+# BÁO CÁO BÀI TẬP LỚN CÁ NHÂN
+## MÔN HỌC: NHẬP MÔN TỐI ƯU HÓA
 
-Trong hệ thống chấm điểm tín dụng bán lẻ tại ngân hàng, mô hình học máy không chỉ cần khả năng phân biệt tốt giữa khách hàng trả nợ đúng hạn và khách hàng vỡ nợ, mà còn phải đáp ứng đồng thời hai yêu cầu vận hành khắt khe: **(1) Giảm thiểu tối đa tổn thất tài chính do bỏ lọt nợ xấu** (chi phí False Negative cao gấp 5 lần False Positive), và **(2) Đảm bảo độ trễ suy luận thời gian thực (SLA $\le 20.0\text{ ms}$ trên lô 6.000 hồ sơ)** cùng **tỷ lệ từ chối nhầm khách hàng tốt không vượt quá ngưỡng kinh doanh ($\text{FPR} \le 0.22$)**.
+**Đề tài:**  
+**Tối ưu hóa siêu tham số mô hình Random Forest trong bài toán đánh giá rủi ro tín dụng**  
+*(Joint Constrained Hyperparameter and Decision Threshold Optimization for Random Forest in Credit Risk Management under Deterministic Complexity and Business Risk Constraints)*
 
-Thực nghiệm trên bộ dữ liệu chuẩn **UCI Default of Credit Card Clients** (30.000 hồ sơ, tỷ lệ vỡ nợ $22.12\%$) cho thấy cấu hình **Random Forest mặc định (Baseline)** gặp **thất bại kép**: chỉ đạt $F_{2,\text{test}} = 0.4033$ (`Recall = 0.3700`, bỏ sót 836 trên tổng số 1.327 khách hàng vỡ nợ trong tập kiểm thử 6.000 mẫu, tổng chi phí tổn thất `4,468` đơn vị) và độ trễ suy luận lên tới **$27.35\text{ ms}$** (trung bình 5 hạt giống là $28.22 \pm 0.36\text{ ms}$, tỷ lệ đạt ràng buộc $0/5$). Nguyên nhân xuất phát từ việc `class_weight=None` kết hợp ngưỡng mặc định $\tau = 0.50$ tạo độ thiên lệch về lớp đa số, trong khi `max_depth=None` và `min_samples_leaf=1` khiến 100 cây quyết định phình sâu quá mức.
-
-Bằng cách mô hình hóa bài toán thành **tối ưu hóa có ràng buộc trên không gian 7 biến quyết định** (6 siêu tham số cấu trúc/trọng số của `RandomForestClassifier` và 1 ngưỡng quyết định phân loại $\tau$) sử dụng **Optuna Multivariate TPE** với hàm phạt bậc hai trong ngân sách 40 trials (3-Fold Stratified CV), nghiệm tối ưu tìm được ($n_{\text{est}}=71, d_{\max}=21, s_{\text{split}}=16, s_{\text{leaf}}=19, f_{\max}=0.3589, w_{\text{pos}}=4.1120, \tau=0.4592$) mang lại đột phá toàn diện trên tập Kiểm thử độc lập (6.000 mẫu):
-- Tăng **$F_{2,\text{test}}$ từ $0.4033$ lên $0.5860$** ($+0.1827$ tuyệt đối, tương đương **$+45.30\%$**), nâng Recall từ $37.00\%$ lên $63.23\%$ (phát hiện thêm **+348 ca vỡ nợ**).
-- Cắt giảm **chi phí tổn thất tài chính kỳ vọng từ $0.7447$ xuống $0.5753$/khách hàng** (tổng chi phí giảm từ `4,468` xuống `3,452`, tiết kiệm **1.016 đơn vị tổn thất**, tương ứng **giảm $22.74\%$**).
-- Nén **độ trễ suy luận từ $27.35\text{ ms}$ xuống còn $17.00\text{ ms}$** (**giảm $37.84\%$**), nằm gọn dưới ngưỡng $20.0\text{ ms}$, đồng thời giữ **$\text{FPR}_{\text{test}} = 0.2166 \le 0.22$**.
-- Kiểm định đa hạt giống qua 5 seeds `[42, 100, 2024, 777, 999]` chứng minh Optuna TPE đạt **tỷ lệ khả thi $100\%$ ($5/5$ seeds)** với $F_2 = 0.5862 \pm 0.0034$ và độ trễ $16.37 \pm 0.38\text{ ms}$, vượt trội hoàn toàn so với Random Search ($4/5 = 80\%$ khả thi, độ trễ $19.03 \pm 4.84\text{ ms}$) và Baseline ($0/5 = 0\%$).
+- **Sinh viên thực hiện:** Phạm Nhật Minh
+- **MSSV:** `2474802010240`
+- **Đơn vị:** Khoa Công nghệ thông tin — Chuyên ngành Trí tuệ nhân tạo, Trường Đại học Văn Lang
+- **Giảng viên hướng dẫn:** Thạc sĩ Nguyễn Thị Diễm Anh
+- **Bộ dữ liệu chuẩn:** UCI Default of Credit Card Clients (Yeh & Lien, 2009 — 30.000 khách hàng, `CC BY 4.0`)
+- **GitHub Repository:** `https://github.com/nhatminh31082k-gif/optimization-rf-credit-risk` *(Release/Tag: `v1.0`)*
 
 ---
 
-## MỤC 1. GIỚI THIỆU & PHÁT BIỂU BÀI TOÁN
+## CHƯƠNG 1. ĐẶT VẤN ĐỀ
 
 ### 1.1. Bối cảnh thực tiễn trong Quản trị Rủi ro Tín dụng
-Trong hoạt động cho vay tiêu dùng và thẻ tín dụng, các tổ chức tài chính phải ra quyết định phê duyệt hoặc từ chối hàng nghìn hồ sơ mỗi giây dựa trên lịch sử giao dịch, hạn mức tín dụng và nhân khẩu học. Sai lầm trong phân loại nhị phân rủi ro tín dụng (`1` = Vỡ nợ, `0` = Bình thường) mang bản chất **bất đối xứng sâu sắc về mặt tài chính**:
-- **Sai lầm loại II (False Negative – $FN$):** Phê duyệt nhầm cho khách hàng thực sự sẽ vỡ nợ. Thiệt hại bao gồm toàn bộ dư nợ gốc không thu hồi được, chi phí xử lý nợ xấu và dự phòng rủi ro bắt buộc theo chuẩn Basel II/III.
-- **Sai lầm loại I (False Positive – $FP$):** Từ chối nhầm hoặc yêu cầu thẩm định thủ công đối với khách hàng tốt. Thiệt hại chủ yếu là chi phí cơ hội từ lãi suất/phí thẻ bị mất và trải nghiệm khách hàng suy giảm.
+Trong nghiệp vụ cấp tín dụng bán lẻ tại ngân hàng, hệ thống chấm điểm tín dụng (Credit Scoring) phải phân loại hàng nghìn hồ sơ mỗi ngày thành hai nhóm: trả nợ đúng hạn (`y = 0`) và vỡ nợ tháng kế tiếp (`y = 1`). Khác với các bài toán phân loại cân bằng thông thường, sai lầm dự báo trong tài chính mang tính **bất đối xứng sâu sắc**:
+- **Sai lầm loại II (False Negative — $FN$):** Phê duyệt nhầm cho khách hàng sẽ vỡ nợ, gây mất vốn gốc, lãi vay và phát sinh chi phí thu hồi nợ xấu.
+- **Sai lầm loại I (False Positive — $FP$):** Từ chối nhầm khách hàng tốt, gây mất chi phí cơ hội lãi suất và giảm trải nghiệm khách hàng.
 
-Theo thực tiễn định lượng trong bài toán tín dụng bán lẻ, thiệt hại từ một trường hợp $FN$ được quy chuẩn hóa gấp **5 lần** thiệt hại từ một trường hợp $FP$ ($C_{FN} = 5.0$, $C_{FP} = 1.0$). Tuy nhiên, nếu chỉ chạy theo mục tiêu giảm $FN$ bằng cách từ chối ồ ạt mọi khách hàng có dấu hiệu nghi ngờ, tỷ lệ báo động giả ($\text{FPR}$) sẽ tăng vọt, làm thu hẹp tệp khách hàng sinh lời và phá vỡ chỉ tiêu kinh doanh. Do đó, ngân hàng luôn đặt ra một ngưỡng trần chấp nhận rủi ro kinh doanh (Risk Appetite / False Alarm Cap): $\text{FPR} \le 0.22$ ($22\%$).
+Trong thực tiễn quản trị rủi ro bán lẻ, thiệt hại của một ca $FN$ thường được định lượng gấp **5 lần** một ca $FP$ ($C_{FN}=5.0, C_{FP}=1.0$). Tuy nhiên, ngân hàng không thể từ chối ồ ạt mọi hồ sơ nghi ngờ để kéo $FN$ về 0 vì sẽ làm tỷ lệ báo động giả ($\text{FPR}$) tăng vọt, phá vỡ mục tiêu tăng trưởng khách hàng. Do đó, nghiệp vụ đặt ra giới hạn trần báo động giả $\text{FPR} \le 0.22$. Song song đó, hạ tầng chấm điểm trực tuyến đòi hỏi mô hình có cấu trúc gọn nhẹ, kiểm soát chặt tổng số nút cây ($N_{\text{nodes}} \le 100{,}000$) nhằm duy trì bộ nhớ nhỏ gọn và độ trễ suy luận thấp, ổn định trên mọi môi trường phần cứng.
 
-Song song với bài toán chi phí tài chính là **ràng buộc hạ tầng thời gian thực (Service Level Agreement – SLA)**. Hệ thống chấm điểm tín dụng trực tuyến (Online Scoring Engine) hoặc quét rủi ro hàng loạt theo lô cuối ngày (Batch Scoring) đòi hỏi thời gian suy luận xác suất (`predict_proba`) cho một lô chuẩn $6.000$ khách hàng không được vượt quá $T_{\max} = 20.0\text{ ms}$. Mô hình càng phức tạp (quá nhiều cây, cây quá sâu) thì độ trễ truy vấn càng lớn, dễ gây nghẽn cổ chai trong chuỗi giao dịch thanh toán thời gian thực.
+### 1.2. Thất bại kép của mô hình mặc định và động lực tối ưu hóa
+Thực nghiệm đối chứng trên bộ dữ liệu chuẩn UCI Credit Card Clients (tỷ lệ vỡ nợ $22.12\%$) chỉ ra rằng cả hai cấu hình Random Forest cơ sở không tối ưu đều thất bại toàn diện:
+1. **`Baseline_Default`** (`class_weight=None`, $\tau=0.50$, `max_depth=None`, `min_samples_leaf=1`): Chỉ đạt $F_{2,\text{test}} = 0.4039 \pm 0.0016$ (bỏ sót tới $63.0\%$ khách hàng vỡ nợ ở `seed=42`, tổng chi phí `4,468` trên 6.000 mẫu), đồng thời rừng 100 cây không giới hạn độ sâu phình to tới **`692,925 ± 1,149` nút cây** (vượt trần `100,000` nút gần **7 lần**, độ trễ đơn luồng `64.88 ± 1.57 ms`).
+2. **`Baseline_Balanced`** (`class_weight='balanced'`, $\tau=0.50$): Cách khắc phục kinh điển bằng cân bằng trọng số lớp mà không điều chuẩn lá và không tối ưu ngưỡng thậm chí làm $F_{2,\text{test}}$ **tụt xuống `0.3819 ± 0.0025`** và đẩy quy mô rừng cây lên **`770,807 ± 329` nút**.
 
-### 1.2. Hạn chế của Mô hình Mặc định (Baseline) và Khoảng trống Nghiên cứu
-Trong thực hành học máy truyền thống, hai sai lầm phổ biến thường xảy ra:
-1. **Tách rời HPO và Threshold Tuning:** Các kỹ sư thường tối ưu siêu tham số mô hình dựa trên ROC-AUC hoặc Accuracy với ngưỡng quyết định mặc định $\tau = 0.50$, sau đó mới điều chỉnh $\tau$ hoặc bỏ qua hoàn toàn $\tau$. Trên tập dữ liệu mất cân bằng ($22.12\%$ lớp dương), xác suất hậu nghiệm $\hat{p}(y=1|x)$ do cây quyết định ước lượng thường tập trung dưới $0.50$, khiến $\tau=0.50$ bỏ sót phần lớn khách hàng vỡ nợ. Hơn nữa, `class_weight` trong lúc huấn luyện làm biến dạng phân phối xác suất đầu ra, nghĩa là `class_weight` và $\tau$ **tương tác chặt chẽ với nhau** và cần được tối ưu hóa **đồng thời** (joint optimization).
-2. **Bỏ qua ràng buộc hệ thống khi chọn cấu hình:** Các cấu hình Random Forest mặc định (`max_depth=None`, `min_samples_split=2`, `min_samples_leaf=1`, `n_estimators=100`) phát triển cây đến độ sâu tối đa cho đến khi mọi lá đều thuần khiết. Cấu trúc cây phình to này vừa gây quá khớp (overfitting) lên nhiễu dữ liệu tài chính, vừa đẩy thời gian duyệt cây lên $27.35\text{ ms} > 20.0\text{ ms}$, không thể triển khai trực tiếp vào sản xuất.
-
-### 1.3. Mục tiêu và Đóng góp Chính của Đồ án
-Đồ án đề xuất một quy trình tối ưu hóa khép kín giải quyết đồng thời các vấn đề trên với 4 đóng góp chính:
-1. **Mô hình hóa toán học chuẩn mực:** Thiết lập bài toán tối ưu hóa phi tuyến hỗn hợp gồm 7 biến quyết định (4 biến nguyên cấu trúc cây, 2 biến thực điều chỉnh mô hình/trọng số và 1 biến ngưỡng quyết định $\tau$), tối đa hóa $F_2$-score dưới 2 ràng buộc cứng về độ trễ ($T_{\text{inf}} \le 20.0\text{ ms}$) và tỷ lệ báo động giả ($\text{FPR} \le 0.22$).
-2. **Tối ưu hóa đồng thời bằng Optuna Multivariate TPE:** Khai thác khả năng ước lượng mật độ đa biến của Multivariate TPE để nắm bắt tương quan chéo giữa cấu trúc cây – độ trễ và giữa trọng số lớp – ngưỡng quyết định trong ngân sách tiết kiệm chỉ 40 trials.
-3. **Đánh giá thực nghiệm nghiêm ngặt chống rò rỉ dữ liệu:** Thực hiện tối ưu hoàn toàn trên 3-Fold Stratified CV thuộc tập Train (24.000 mẫu), giữ khóa chặt tập Test (6.000 mẫu) và tiến hành phân tích độ nhạy ngưỡng cùng kiểm định độ ổn định trên 5 hạt giống ngẫu nhiên độc lập.
-4. **Giải mã cơ chế tối ưu:** Cung cấp lý giải định lượng và cơ học chi tiết về lý do cấu hình tối ưu của Optuna TPE đồng thời cải thiện chất lượng dự báo, cắt giảm chi phí tài chính và nén độ trễ suy luận ổn định $5/5$ seeds.
+### 1.3. Mục tiêu và Câu hỏi tối ưu
+Đồ án chuyển hóa bài toán quản trị rủi ro tín dụng thành bài toán **tối ưu hóa phi tuyến hỗn hợp có ràng buộc** nhằm trả lời trực tiếp ba câu hỏi:
+1. Làm thế nào để tối ưu **đồng thời** 6 siêu tham số cấu trúc/trọng số của Random Forest và ngưỡng quyết định $\tau$ sao cho cực đại hóa $F_2$-score, cắt giảm chi phí tài chính 5:1 mà vẫn thỏa mãn hai ràng buộc cứng $N_{\text{nodes}} \le 100{,}000$ và $\text{FPR} \le 0.22$?
+2. Dưới cùng ngân sách đánh giá (40 trials/seed trên 3 seeds độc lập), **Optuna Multivariate TPE** có vượt trội một cách nhất quán và công bằng so với **Random Search** và hai mốc Baseline về chất lượng nghiệm, tỷ lệ tìm vùng khả thi và chi phí tính toán hay không?
+3. Nghiệm tìm được trên Cross-Validation khái quát hóa ràng buộc sang tập Kiểm thử độc lập ra sao, đâu là các trường hợp sai sót điển hình (*failure cases*), và điều kiện triển khai thực tế là gì?
 
 ---
 
-## MỤC 2. CƠ SỞ LÝ THUYẾT & MÔ HÌNH HÓA BÀI TOÁN TỐI ƯU
+## CHƯƠNG 2. MÔ HÌNH HÓA BÀI TOÁN
 
-### 2.1. Thuật toán Random Forest và Độ phức tạp Suy luận
-Random Forest (Breiman, 2001) là mô hình học tập hợp (Bagging Ensemble) gồm $n_{\text{est}}$ cây quyết định phân loại (CART). Mỗi cây $T_b$ được huấn luyện trên một mẫu bootstrap của dữ liệu huấn luyện và tại mỗi nút trong, chỉ xét ngẫu nhiên một tập con gồm $\lfloor f_{\max} \cdot p \rfloor$ đặc trưng trong tổng số $p = 23$ đặc trưng để tìm phép chia giảm độ bất thuần Gini (Gini Impurity) tốt nhất:
-
-$$
-G(D) = 1 - \sum_{k \in \{0, 1\}} p_k^2, \qquad \text{trong đó } p_k = \frac{\sum_{i \in D} w_{y_i} \mathbb{I}(y_i = k)}{\sum_{i \in D} w_{y_i}}
-$$
-
-Khi áp dụng trọng số lớp bất đối xứng $w_0 = 1.0, w_1 = w_{\text{pos}} > 1.0$, mỗi mẫu vỡ nợ đóng góp trọng số gấp $w_{\text{pos}}$ lần vào hàm Gini, buộc thuật toán tạo các nhánh chia tách ưu tiên bảo vệ độ tinh khiết cho lớp vỡ nợ và nâng xác suất dự báo tại các nút lá chứa mẫu rủi ro:
+### 2.1. Vector biến quyết định ($x \in \Omega$)
+Bài toán tìm vector biến quyết định 7 chiều $x = (n_{\text{est}}, d_{\max}, s_{\text{split}}, s_{\text{leaf}}, f_{\max}, w_{\text{pos}}, \tau) \in \Omega$ gồm 4 biến nguyên rời rạc và 3 biến thực liên tục:
 
 $$
-\hat{p}(y=1 \mid x_i) = \frac{1}{n_{\text{est}}} \sum_{b=1}^{n_{\text{est}}} \hat{p}_b(y=1 \mid x_i)
+\Omega = \begin{cases}
+n_{\text{est}} \in \{50, 51, \dots, 250\} \subset \mathbb{Z}^+ & \text{(`n_estimators`: số cây trong rừng)} \\
+d_{\max} \in \{4, 5, \dots, 25\} \subset \mathbb{Z}^+ & \text{(`max_depth`: độ sâu tối đa mỗi cây)} \\
+s_{\text{split}} \in \{2, 3, \dots, 30\} \subset \mathbb{Z}^+ & \text{(`min_samples_split`: số mẫu tối thiểu tách nút)} \\
+s_{\text{leaf}} \in \{1, 2, \dots, 20\} \subset \mathbb{Z}^+ & \text{(`min_samples_leaf`: số mẫu tối thiểu tại nút lá)} \\
+f_{\max} \in [0.20, 1.00] \subset \mathbb{R} & \text{(`max_features`: tỷ lệ đặc trưng xét mỗi phép chia)} \\
+w_{\text{pos}} \in [1.00, 6.00] \subset \mathbb{R} & \text{(`class_weight` lớp `1`; lớp `0` cố định bằng 1.0)} \\
+\tau \in [0.20, 0.80] \subset \mathbb{R} & \text{(`decision_threshold`: } \hat{y}_i = \mathbb{I}(\hat{p}_i \ge \tau)\text{)}
+\end{cases}
 $$
 
-Về **độ trễ suy luận $T_{\text{inf}}$** khi dự báo trên lô $N_{\text{batch}} = 6.000$ mẫu, độ phức tạp thời gian trung bình tỷ lệ thuận với tích của số lượng cây và độ sâu duyệt trung bình $\bar{d}$ trên mỗi mẫu:
+Việc đưa đồng thời $w_{\text{pos}}$ và $\tau$ vào chung không gian tìm kiếm là bắt buộc vì $w_{\text{pos}}$ thay đổi trọng số Gini trong lúc xây cây (làm dịch chuyển phân phối xác suất hậu nghiệm $\hat{p}_i$), do đó ngưỡng cắt tối ưu $\tau$ phụ thuộc chặt chẽ vào $w_{\text{pos}}$.
+
+### 2.2. Hàm mục tiêu ($f(x)$) và Thước đo chi phí tài chính
+Vì bỏ lọt vỡ nợ nghiêm trọng hơn từ chối nhầm, hàm mục tiêu chọn $F_2$-score ($\beta = 2$, đặt trọng số Recall gấp đôi Precision) đánh giá trên 3-Fold Stratified Cross-Validation của tập huấn luyện, quy về bài toán cực tiểu hóa:
 
 $$
-T_{\text{inf}} \propto \mathcal{O}\left(N_{\text{batch}} \cdot n_{\text{est}} \cdot \bar{d}(d_{\max}, s_{\text{split}}, s_{\text{leaf}})\right) + C_{\text{overhead}}(n_{\text{est}})
+\min_{x \in \Omega} \; f(x) = 1 - F_{2,\text{CV}}(x), \qquad F_2 = \frac{5 \cdot \text{Precision} \cdot \text{Recall}}{4 \cdot \text{Precision} + \text{Recall}} = \frac{5 \cdot TP}{5 \cdot TP + 4 \cdot FN + FP}
 $$
 
-Ngoài chi phí duyệt nhánh trên cây, tổng số nút lá (tỷ lệ nghịch với `min_samples_leaf` $s_{\text{leaf}}$ và `min_samples_split` $s_{\text{split}}$) quyết định kích thước bộ nhớ của từng cây và hiệu suất truy cập bộ nhớ đệm CPU (L1/L2 Cache Hit Rate) khi chạy song song trên 24 luồng (`n_jobs=-1`). Cây có $s_{\text{leaf}} = 1, d_{\max} = \text{None}$ tạo ra hàng nghìn nút lá, gây phân mảnh bộ nhớ và làm $T_{\text{inf}}$ tăng vọt.
-
-### 2.2. Vector Biến Quyết định ($x \in \Omega$)
-Bài toán tối ưu tìm vector nghiệm gồm **7 biến quyết định**:
+Song song đó, chi phí tổn thất tài chính kỳ vọng trên mỗi khách hàng theo tỷ lệ bất đối xứng $5:1$ được theo dõi trực tiếp:
 
 $$
-x = \left(n_{\text{est}},\; d_{\max},\; s_{\text{split}},\; s_{\text{leaf}},\; f_{\max},\; w_{\text{pos}},\; \tau\right) \in \Omega
+\text{Expected Cost}(x) = \frac{5 \cdot FN + 1 \cdot FP}{N}, \qquad \text{Total Cost}(x) = 5 \cdot FN + 1 \cdot FP
 $$
 
-Bảng chi tiết miền tìm kiếm $\Omega$, kiểu biến và vai trò của từng biến được tổng hợp dưới đây:
-
-| Ký hiệu | Tên tham số | Kiểu biến | Miền giá trị $\Omega$ | Cấu hình Baseline | Tác động chính đến Mô hình & Ràng buộc |
-| :---: | :--- | :---: | :---: | :---: | :--- |
-| $n_{\text{est}}$ | `n_estimators` | Nguyên ($\mathbb{Z}^+$) | $\{50, 51, \dots, 250\}$ | `100` | Điều tiết phương sai tập hợp & tỷ lệ thuận tuyến tính với độ trễ $T_{\text{inf}}$ |
-| $d_{\max}$ | `max_depth` | Nguyên ($\mathbb{Z}^+$) | $\{4, 5, \dots, 25\}$ | `None` ($\infty$) | Khống chế khả năng biểu diễn phi tuyến sâu & giới hạn trần độ dài đường đi trên cây |
-| $s_{\text{split}}$ | `min_samples_split` | Nguyên ($\mathbb{Z}^+$) | $\{2, 3, \dots, 30\}$ | `2` | Ngưỡng kích thước mẫu tối thiểu để tách nút trong, chống chia nhánh theo nhiễu |
-| $s_{\text{leaf}}$ | `min_samples_leaf` | Nguyên ($\mathbb{Z}^+$) | $\{1, 2, \dots, 20\}$ | `1` | Điều chuẩn làm mượt ước lượng xác suất lá & nén mạnh số lượng nút lá / độ trễ |
-| $f_{\max}$ | `max_features` | Thực ($\mathbb{R}$) | $[0.20, 1.00]$ | `'sqrt'` ($\approx 0.21$) | Cân bằng giữa độ chính xác từng cây (nhiều đặc trưng) và tính đa dạng giữa các cây |
-| $w_{\text{pos}}$ | `class_weight_pos` | Thực ($\mathbb{R}$) | $[1.00, 6.00]$ | `None` ($1.0$) | Trọng số lớp vỡ nợ `1` trong Gini; tăng độ nhạy với lớp thiểu số khi huấn luyện |
-| $\tau$ | `decision_threshold` | Thực ($\mathbb{R}$) | $[0.20, 0.80]$ | `0.50` | Ngưỡng ra quyết định $\hat{y}_i = \mathbb{I}(\hat{p}_i \ge \tau)$; điều phối trực tiếp Recall vs FPR |
-
-### 2.3. Hàm Mục tiêu ($f(x)$) và Chỉ số Chi phí Tài chính
-Vì bài toán rủi ro tín dụng ưu tiên thu hồi các trường hợp vỡ nợ (Recall quan trọng gấp đôi Precision), thước đo hiệu năng lõi là **$F_2$-score** ($\beta = 2$):
-
-$$
-F_2 = \frac{(1 + \beta^2) \cdot \text{Precision} \cdot \text{Recall}}{\beta^2 \cdot \text{Precision} + \text{Recall}} = \frac{5 \cdot \text{Precision} \cdot \text{Recall}}{4 \cdot \text{Precision} + \text{Recall}} = \frac{5 \cdot TP}{5 \cdot TP + 4 \cdot FN + FP}
-$$
-
-Hàm mục tiêu tối thiểu hóa trên 3-Fold Stratified Cross-Validation của tập huấn luyện được định nghĩa là:
-
-$$
-\min_{x \in \Omega} \; f(x) = 1 - F_{2,\text{CV}}(x)
-$$
-
-Bên cạnh $F_2$-score, nghiên cứu theo dõi trực tiếp **Chi phí tổn thất tài chính kỳ vọng trên mỗi khách hàng** ($\text{Expected Cost}$) và **Tổng chi phí tổn thất** ($\text{Total Cost}$) theo tỷ lệ thiệt hại thực tế $5:1$:
-
-$$
-\text{Total Cost}(x) = 5 \cdot FN + 1 \cdot FP, \qquad \text{Expected Cost}(x) = \frac{5 \cdot FN + 1 \cdot FP}{N}
-$$
-
-Ngoài ra, diện tích dưới đường cong ROC ($\text{ROC-AUC}$) và đường cong Precision-Recall ($\text{PR-AUC}$) được ghi nhận để đánh giá chất lượng xếp hạng xác suất nội tại của mô hình độc lập với ngưỡng $\tau$.
-
-### 2.4. Hệ thống Ràng buộc Thực tế & Hàm Mục tiêu Phạt
-Một nghiệm $x \in \Omega$ được coi là **khả thi (feasible)** khi và chỉ khi thỏa mãn đồng thời hai ràng buộc bất đẳng thức:
+### 2.3. Ràng buộc tất định ($g_1(x), g_2(x)$) và Hàm phạt ngoại biên
+Một thiết kế cốt lõi của bài toán là **loại bỏ hoàn toàn thời gian wall-clock ra khỏi hàm mục tiêu tối ưu**. Đo thời gian chạy trực tiếp (`time.perf_counter()` đa luồng) chịu nhiễu lớn từ tiến trình nền hệ điều hành và tải CPU, phá vỡ tính tái lập và làm sai lệch quá trình học hậu nghiệm của bộ tối ưu Bayes. Thay vào đó, đồ án sử dụng hai ràng buộc bất đẳng thức cứng **tất định 100%** (bất biến trên mọi cấu hình phần cứng):
 
 $$
 \begin{aligned}
-g_1(x) &= T_{\text{inf}}(x) - 20.0 \le 0 \qquad (\text{ms, trên lô } 6.000 \text{ mẫu}) \\
-g_2(x) &= \text{FPR}_{\text{CV}}(x) - 0.22 \le 0 \qquad \left(\text{với } \text{FPR} = \frac{FP}{FP + TN}\right)
+g_1(x) &= N_{\text{nodes}}(x) - 100{,}000 \le 0, && N_{\text{nodes}}(x) = \frac{1}{K}\sum_{k=1}^{K}\sum_{b=1}^{n_{\text{est}}} \text{node\_count}(T_{k,b}) \\
+g_2(x) &= \text{FPR}_{\text{CV}}(x) - 0.22 \le 0, && \text{FPR} = \frac{FP}{FP + TN}
 \end{aligned}
 $$
 
-Để tích hợp ràng buộc vào bộ tối ưu đơn mục tiêu của Optuna, sử dụng **hàm phạt ngoại biên bậc hai không đối xứng** (Quadratic Exterior Penalty Function):
+- **Cơ sở định lượng chọn ngưỡng $N_{\max} = 100{,}000$:** Khảo sát 60 cấu hình lấy mẫu ngẫu nhiên trên $\Omega$ (3-Fold CV) cho thấy `Baseline_Default` có `463,048` nút và `Baseline_Balanced` có `518,814` nút. Tại ngưỡng `100,000` nút, $58.3\%$ không gian mẫu thỏa mãn $g_1(x) \le 0$ và **$38.3\%$ thỏa mãn đồng thời cả $g_1, g_2$** — nằm đúng vùng cân bằng lý tưởng ($30\%–60\%$) để đánh giá năng lực tìm kiếm có ràng buộc mà vẫn nén quy mô mô hình gấp 5–7 lần so với Baseline.
+- **Hàm mục tiêu phạt bậc hai:** Tích hợp ràng buộc vào bộ giải đơn mục tiêu thông qua hàm phạt chuẩn hóa không đối xứng:
 
 $$
-F_{\text{penalized}}(x) = \left(1 - F_{2,\text{CV}}(x)\right) + \lambda_1 \cdot \max\left(0, \frac{T_{\text{inf}}(x) - 20.0}{20.0}\right)^2 + \lambda_2 \cdot \max\left(0, \text{FPR}_{\text{CV}}(x) - 0.22\right)^2
+F_{\text{penalized}}(x) = \left(1 - F_{2,\text{CV}}(x)\right) + \lambda_1 \cdot \max\left(0, \frac{N_{\text{nodes}}(x) - 100{,}000}{100{,}000}\right)^2 + \lambda_2 \cdot \max\left(0, \text{FPR}_{\text{CV}}(x) - 0.22\right)^2
 $$
 
-trong đó hệ số phạt chuẩn hóa $\lambda_1 = 5.0$ và $\lambda_2 = 10.0$. Việc chuẩn hóa độ vi phạm độ trễ theo $T_{\max} = 20.0\text{ ms}$ giúp đại lượng phạt có cùng thang đo với độ vi phạm $\text{FPR}$, đồng thời ưu tiên phạt nặng hơn ($\lambda_2 = 10.0$) nếu vi phạm tỷ lệ báo động giả gây ảnh hưởng trực tiếp tới danh mục tín dụng. Trong vùng khả thi ($g_1 \le 0$ và $g_2 \le 0$), hai số hạng phạt triệt tiêu hoàn toàn và $F_{\text{penalized}}(x) \equiv 1 - F_{2,\text{CV}}(x)$.
+với $\lambda_1 = 5.0$ và $\lambda_2 = 10.0$. Trong miền khả thi ($g_1 \le 0 \land g_2 \le 0$), hai số hạng phạt triệt tiêu về 0 nên $F_{\text{penalized}}(x) \equiv 1 - F_{2,\text{CV}}(x)$. Độ trễ suy luận đơn luồng (`n_jobs=1`, 3 warmup + trung vị 20 lần đo) chỉ được ghi nhận riêng để báo cáo thực nghiệm.
 
-### 2.5. Thuật toán Optuna Multivariate TPE so với Random Search
-- **Random Search (`RandomSampler`):** Lấy mẫu độc lập và đồng đều các thành phần của $x$ trên $\Omega$. Không tận dụng lịch sử các trial đã đánh giá, nên xác suất đồng thời rơi vào vùng hẹp thỏa mãn $T_{\text{inf}} \le 20.0\text{ ms}$ và $\text{FPR} \le 0.22$ rất thấp trong không gian 7 chiều.
-- **Optuna Multivariate TPE (`TPESampler(multivariate=True)`):** Khác với TPE đơn biến truyền thống giả định các tham số độc lập nhau ($p(x) = \prod_j p(x_j)$), Multivariate TPE (Falkner et al., 2018; Watanabe, 2023) sử dụng ước lượng mật độ hạt nhân đa biến (Multivariate KDE) để mô hình hóa **phân phối đồng thời** của tập nghiệm tốt $l(x) = p(x \mid y < y^*)$ và tập nghiệm kém $g(x) = p(x \mid y \ge y^*)$, sau đó cực đại hóa tỷ số khả năng (Expected Improvement tương đương cực đại hóa $l(x)/g(x)$). Nhờ đó, TPE tự động học được các cấu trúc tương quan quan trọng như:
-  1. Nếu giảm `n_estimators` và tăng `min_samples_leaf`, $T_{\text{inf}}$ sẽ rơi về vùng $< 20.0\text{ ms}$.
-  2. Nếu tăng `class_weight_pos`, ngưỡng tối ưu $\tau$ phải được nâng tương ứng để giữ $\text{FPR} \le 0.22$ thay vì đẩy quá nhiều FP.
-
----
-
-## MỤC 3. DỮ LIỆU & QUY TRÌNH TIỀN XỬ LÝ
-
-### 3.1. Nguồn gốc & Uy tín Học thuật của Bộ dữ liệu
-Đồ án sử dụng bộ dữ liệu chuẩn quốc tế **UCI Default of Credit Card Clients Dataset** được công bố bởi I-Cheng Yeh & Che-hui Lien (2009) trên tạp chí *Expert Systems with Applications* (36(2), 2473–2480). Dữ liệu được thu thập từ khách hàng sử dụng thẻ tín dụng tại một ngân hàng lớn ở Đài Loan trong giai đoạn từ tháng 04 đến tháng 09 năm 2005, được lưu trữ cục bộ tại `data/credit_risk_uci.csv` (~2.8 MB).
-
-### 3.2. Phân tích Khám phá Dữ liệu (EDA)
-Bộ dữ liệu gồm **30.000 quan sát** và **24 cột** (23 đặc trưng đầu vào `x1`–`x23` và 1 biến mục tiêu nhị phân `y`), hoàn toàn ở dạng số nguyên `int64` và **không có bất kỳ giá trị khuyết nào (`0` missing values)**.
-
-1. **Mất cân bằng lớp (Class Imbalance):**
-   - Lớp `0` (Không vỡ nợ tháng kế tiếp): **23.364** khách hàng (**77.88%**).
-   - Lớp `1` (Vỡ nợ tháng kế tiếp): **6.636** khách hàng (**22.12%**).
-   - Tỷ lệ mất cân bằng là **$3.52 : 1$**, đủ nghiêm trọng để làm các ngưỡng mặc định $0.50$ không trọng số bị lệch mạnh về lớp `0`.
-
-2. **Thống kê mô tả các đặc trưng tài chính và nhân khẩu học tiêu biểu:**
-
-| Biến trong CSV | Tên chuẩn UCI | Trung bình | Độ lệch chuẩn | Min | Trung vị (50%) | Max | Ý nghĩa nghiệp vụ |
-| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| `x1` | `LIMIT_BAL` | 167,484.32 | 129,747.66 | 10,000 | 140,000 | 1,000,000 | Hạn mức tín dụng được cấp (NT$) |
-| `x2` | `SEX` | 1.60 | 0.49 | 1 | 2 | 2 | Giới tính (`1`: Nam 39.6%, `2`: Nữ 60.4%) |
-| `x3` | `EDUCATION` | 1.85 | 0.79 | 0 | 2 | 6 | Trình độ học vấn (`1`: Sau ĐH, `2`: ĐH, `3`: THPT) |
-| `x4` | `MARRIAGE` | 1.55 | 0.52 | 0 | 2 | 3 | Tình trạng hôn nhân (`1`: Kết hôn, `2`: Độc thân) |
-| `x5` | `AGE` | 35.49 | 9.22 | 21 | 34 | 79 | Độ tuổi khách hàng (năm) |
-| `x6` | `PAY_0` | -0.02 | 1.12 | -2 | 0 | 8 | Trạng thái trả nợ tháng gần nhất (09/2005) |
-| `x12` | `BILL_AMT1` | 51,223.33 | 73,635.86 | -165,580 | 22,381.50 | 964,511 | Dư nợ sao kê tháng 09/2005 (NT$) |
-| `x18` | `PAY_AMT1` | 5,663.58 | 16,563.28 | 0 | 2,100.00 | 873,552 | Số tiền thanh toán thực tế tháng 09/2005 (NT$) |
-
-3. **Tương quan hành vi trả nợ (`PAY_0`) và nhân khẩu học với rủi ro vỡ nợ:**
-   - Phân tích theo trạng thái trả nợ gần nhất (`x6` = `PAY_0`) cho thấy tín hiệu phân tách rủi ro rất mạnh nhưng mang tính phi tuyến:
-     - Nhóm thanh toán đúng hạn hoặc dùng tín dụng quay vòng có tỷ lệ vỡ nợ thấp: `PAY_0 = -2` (**13.23%**, $n=2.759$), `PAY_0 = -1` (**16.78%**, $n=5.686$), `PAY_0 = 0` (**12.81%**, $n=14.737$).
-     - Ngay khi trễ hạn 1 tháng (`PAY_0 = 1`), tỷ lệ vỡ nợ vọt lên **33.95%** ($n=3.688$); trễ hạn 2 tháng (`PAY_0 = 2`) vọt lên **69.14%** ($n=2.667$); và trễ hạn 3 tháng (`PAY_0 = 3`) đạt **75.78%** ($n=322$).
-   - Phân tích theo giới tính (`x2` = `SEX`): Nam (`1`, $n=11.888$) có tỷ lệ vỡ nợ **24.17%**, cao hơn nhóm Nữ (`2`, $n=18.112$) với **20.78%**.
-   - Các biến dư nợ `BILL_AMT` và thanh toán `PAY_AMT` có phân phối lệch phải rất mạnh (độ lệch chuẩn lớn hơn trung bình), đòi hỏi mô hình cây phi tuyến (`Random Forest`) không nhạy cảm với đơn vị thang đo và giá trị ngoại lai.
-
-### 3.3. Chiến lược Chia Dữ liệu & Chống Rò rỉ (Data Leakage Prevention)
-Pipeline `src/data_loader.py` tự động kiểm tra và loại bỏ cột ID (nếu có), chuẩn hóa cột nhãn cuối cùng về `target` kiểu `int64`, chuyển đổi ma trận đặc trưng sang `float32` (tối ưu băng thông bộ nhớ khi suy luận song song) và áp dụng **Stratified Train/Test Split** tỷ lệ $80\% / 20\%$ với `random_state = 42`:
-- **Tập Huấn luyện (Train):** **24.000** mẫu (5.309 vỡ nợ = **22.12%**, 18.691 bình thường). Toàn bộ quá trình tìm kiếm siêu tham số và chọn ngưỡng $\tau$ được thực hiện thông qua **3-Fold Stratified Cross-Validation** (mỗi fold huấn luyện 16.000 mẫu, kiểm định 8.000 mẫu) hoàn toàn bên trong tập Train.
-- **Tập Kiểm thử Độc lập (Test):** **6.000** mẫu (1.327 vỡ nợ = **22.12%**, 4.673 bình thường). Tập Test bị khóa chặt trong suốt 40 trials tối ưu và chỉ được mở ra một lần duy nhất ở bước đánh giá tổng kết và kiểm định đa hạt giống.
+### 2.4. Giả định bài toán (Assumptions)
+1. **Tính dừng phân phối (i.i.d.):** Dữ liệu huấn luyện và kiểm thử được rút từ cùng phân phối rủi ro tín dụng, được bảo toàn tỷ lệ lớp qua phân chia Stratified.
+2. **Chi phí đồng nhất theo đầu người:** Trọng số $5:1$ áp dụng đồng đều cho mọi hồ sơ (chưa nhân trọng số theo hạn mức `LIMIT_BAL` hay dư nợ thực tế từng khách hàng).
+3. **Đại diện độ phức tạp suy luận:** Tổng số nút cây $N_{\text{nodes}}$ là đại lượng proxy tất định phản ánh trực tiếp dung lượng bộ nhớ và chi phí duyệt cây của Random Forest.
+4. **Hàm mục tiêu hộp đen không khả vi:** Do tồn tại biến nguyên ($n_{\text{est}}, d_{\max}, s_{\text{split}}, s_{\text{leaf}}$) và hàm đếm bậc thang ($F_2, \text{FPR}$), bài toán không có gradient giải tích và phù hợp với tối ưu hóa hộp đen (Black-box Optimization).
 
 ---
 
-## MỤC 4. THIẾT KẾ THỰC NGHIỆM & GIAO THỨC ĐÁNH GIÁ
+## CHƯƠNG 3. PHƯƠNG PHÁP
 
-### 4.1. Môi trường Phần cứng & Phần mềm
-Tất cả các thí nghiệm được chạy nhất quán trên cùng một máy trạm nhằm đảm bảo phép đo độ trễ suy luận công bằng tuyệt đối:
-- **Hệ điều hành & CPU:** Windows 11 (`10.0.26300`), bộ xử lý **24 luồng logic (24 logical CPUs)**.
-- **Thư viện:** Python `3.13.2`, `scikit-learn 1.8.0`, `optuna 5.0.0`, `numpy 2.2.4`, `pandas 2.3.3`, `matplotlib 3.8+`.
+### 3.1. Hai mô hình cơ sở (Baselines)
+Để đo lường khách quan đóng góp thực sự của tối ưu hóa đồng thời, hai cấu hình cơ sở được thiết lập:
+- **`Baseline_Default`:** Cấu hình chuẩn của `scikit-learn` (`n_estimators=100, max_depth=None, min_samples_split=2, min_samples_leaf=1, max_features='sqrt', class_weight=None, tau=0.50`).
+- **`Baseline_Balanced`:** Giữ nguyên cấu trúc mặc định nhưng bật `class_weight='balanced'` ($\tau=0.50$) nhằm tách bạch xem việc xử lý mất cân bằng lớp đơn giản có đủ thay thế HPO hay không.
 
-### 4.2. Các Phương án Đối chiếu và Tham số Thực nghiệm
-Ba phương án được thiết lập trong `src/optimizers.py` và `src/config.py`:
-1. **Baseline (Default RF):** `n_estimators=100`, `max_depth=None`, `min_samples_split=2`, `min_samples_leaf=1`, `max_features='sqrt'`, `class_weight=None`, `decision_threshold=0.50`, `n_jobs=-1`, `random_state=42`.
-2. **Random Search:** 40 trials (`N_TRIALS=40`) với `optuna.samplers.RandomSampler(seed=42)` tìm kiếm đồng thời trên $\Omega$.
-3. **Optuna TPE:** 40 trials (`N_TRIALS=40`) với `optuna.samplers.TPESampler(seed=42, multivariate=True)` tìm kiếm đồng thời trên $\Omega$.
+### 3.2. Tìm kiếm Ngẫu nhiên (Random Search)
+`Random Search` (`optuna.samplers.RandomSampler`) lấy mẫu độc lập và đồng đều các tọa độ $x^{(t)} \sim \mathcal{U}(\Omega)$ trong ngân sách $T = 40$ trials. Ưu điểm là cài đặt đơn giản, không phụ thuộc giả định trơn của hàm mục tiêu và dễ song song hóa. Tuy nhiên, vì không khai thác lịch sử các trial trước đó, xác suất rơi vào vùng giao hẹp thỏa mãn đồng thời hai ràng buộc trong không gian 7 chiều bị giới hạn.
 
-**Quy tắc chọn nghiệm tốt nhất:** Với mỗi bộ tối ưu (Random Search và Optuna TPE), nghiệm chiến thắng được lựa chọn từ tập các trial **khả thi** trên CV ($T_{\text{inf}} \le 20.0\text{ ms}$ và $\text{FPR}_{\text{CV}} \le 0.22$) sao cho $F_{2,\text{CV}}$ đạt giá trị lớn nhất (hoặc tối thiểu hóa `penalized_obj` nếu không có trial nào khả thi).
+### 3.3. Tối ưu hóa Bayes bằng Optuna Multivariate TPE
+**Tree-structured Parzen Estimator (TPE)** (Bergstra et al., 2011; Akiba et al., 2019; Watanabe, 2023) là thuật toán tối ưu hóa tuần tự dựa trên mô hình (SMBO) phù hợp với không gian hỗn hợp nguyên–thực. Thay vì mô hình hóa trực tiếp $p(y \mid x)$ như Gaussian Process, TPE mô hình hóa hai mật độ điều kiện $p(x \mid y)$:
+1. **Phân tách theo ngưỡng phân vị $\gamma$:** Từ lịch sử quan sát $\mathcal{D}_{t-1} = \{(x^{(i)}, y^{(i)})\}_{i=1}^{t-1}$ với $y^{(i)} = F_{\text{penalized}}(x^{(i)})$, chọn ngưỡng $y^*$ là phân vị mức $\gamma \in (0, 1)$ sao cho $p(y < y^*) = \gamma$ (trong Optuna, số lượng mẫu tốt tăng theo quy tắc $\min(\lceil 0.1 \cdot n \rceil, 25)$).
+2. **Ước lượng mật độ hạt nhân $l(x)$ và $g(x)$:** Chia tập lịch sử thành nhóm nghiệm tốt ($y < y^*$) và nhóm nghiệm kém ($y \ge y^*$) để xây dựng hai ước lượng mật độ hạt nhân (KDE):
 
-### 4.3. Giao thức Đo Độ trễ Suy luận ($T_{\text{inf}}$)
-Để loại bỏ nhiễu khởi động bộ nhớ đệm và pool luồng của `joblib`/`scikit-learn`, hàm `measure_inference_latency_ms` trong `src/objective.py` thực thi chặt chẽ theo 3 bước trên lô chuẩn $N_{\text{batch}} = 6.000$ mẫu (lặp mẫu nếu kích thước validation fold khác 6.000, giữ nguyên chính xác kích thước ma trận đầu vào $6000 \times 23$):
-1. Thực hiện **1 lần chạy làm nóng (warmup call)** `model.predict_proba(X_bench)` (không tính giờ).
-2. Lặp **5 lần đo chính thức** bằng đồng hồ độ phân giải cao `time.perf_counter()` trên `model.predict_proba(X_bench)` với `n_jobs=-1`.
-3. Lấy giá trị trung bình cộng tính bằng mili-giây (`ms`). Trên CV, $T_{\text{inf}}$ là trung bình qua 3 folds.
+$$
+p(x \mid y) = \begin{cases} l(x), & \text{nếu } y < y^* \\ g(x), & \text{nếu } y \ge y^* \end{cases}
+$$
 
-### 4.4. Giao thức Kiểm định Độ ổn định Đa hạt giống & Độ nhạy Ngưỡng
-- **Multi-seed Stability Analysis:** Vì Random Forest là thuật toán ngẫu nhiên (bootstrap + lựa chọn đặc trưng tại mỗi nút), một cấu hình có thể vô tình đạt kết quả tốt hoặc lọt dưới ngưỡng trễ nhờ may mắn tại `seed=42`. Do đó, cấu hình tốt nhất của cả 3 phương pháp được huấn luyện lại từ đầu trên toàn bộ 24.000 mẫu Train và đánh giá trên 6.000 mẫu Test qua **5 hạt giống độc lập**: `STABILITY_SEEDS = [42, 100, 2024, 777, 999]`. Thước đo quan trọng là độ lệch chuẩn của $F_2$, độ lệch chuẩn của độ trễ và **tỷ lệ khả thi trên 5 seeds (`feasible_rate_5seeds`)**.
-- **Threshold Sensitivity Sweep:** Cố định mô hình Random Forest tối ưu từ Optuna TPE (`seed=42`) và quét 81 mức ngưỡng $\tau \in [0.10, 0.90]$ (bước nhảy $0.01$) trên tập Test để quan sát đường cong đánh đổi giữa $F_2$-score, $\text{FPR}$ và Chi phí tài chính kỳ vọng.
+3. **Tối đa hóa kỳ vọng cải thiện (Expected Improvement — EI):** Với mức tham chiếu $y^*$, hàm thu nạp EI có dạng:
 
----
+$$
+\text{EI}_{y^*}(x) = \int_{-\infty}^{y^*} (y^* - y)\, p(y \mid x)\, dy = \frac{\int_{-\infty}^{y^*} (y^* - y)\, p(x \mid y)\, p(y)\, dy}{\gamma l(x) + (1-\gamma) g(x)} \propto \left(\gamma + \frac{g(x)}{l(x)}(1-\gamma)\right)^{-1}
+$$
 
-## MỤC 5. KẾT QUẢ THỰC NGHIỆM & PHÂN TÍCH CHUYÊN SÂU
+Do đó, tối đa hóa $\text{EI}_{y^*}(x)$ **tương đương tuyệt đối với tối đa hóa tỷ số mật độ**:
 
-### 5.1. Bảng Tổng hợp Kết quả Định lượng Toàn diện
+$$
+x^{(t)} = \arg\max_{x \in \Omega} \frac{l(x)}{g(x)}
+$$
 
-Bảng 5.1 đối chiếu cấu hình siêu tham số tối ưu và toàn bộ chỉ số đánh giá trên tập Cross-Validation (24.000 mẫu) và tập Kiểm thử Độc lập (6.000 mẫu) giữa Baseline, Random Search và Optuna TPE:
-
-| Hạng mục / Chỉ số | Baseline (Default RF) | Random Search (40 trials) | **Optuna TPE (40 trials)** | Chênh lệch (Optuna vs Baseline) |
-| :--- | :---: | :---: | :---: | :---: |
-| **Cấu hình 7 biến quyết định ($x$)** | | | | |
-| `n_estimators` ($n_{\text{est}}$) | `100` | `98` | **`71`** | `-29` cây (`-29.0%`) |
-| `max_depth` ($d_{\max}$) | `None` | `6` | **`21`** | Có giới hạn độ sâu tối đa |
-| `min_samples_split` ($s_{\text{split}}$) | `2` | `28` | **`16`** | Tăng ngưỡng tách nút gấp 8 lần |
-| `min_samples_leaf` ($s_{\text{leaf}}$) | `1` | `19` | **`19`** | Điều chuẩn nút lá mạnh |
-| `max_features` ($f_{\max}$) | `sqrt` (~0.21) | `0.7065` | **`0.3589`** | ~8 đặc trưng mỗi nút chia |
-| `class_weight_pos` ($w_{\text{pos}}$) | `None` (`1.0`) | `2.6951` | **`4.1120`** | Tăng trọng số vỡ nợ lên 4.11x |
-| `decision_threshold` ($\tau$) | `0.5000` | `0.4095` | **`0.4592`** | Hạ nhẹ và cân chỉnh cùng $w_{\text{pos}}$ |
-| **Kết quả 3-Fold Stratified CV (Train)** | | | | |
-| Số trials khả thi / tổng trials | — | `3 / 40` (`7.5%`) | **`19 / 40` (`47.5%`)** | Gấp **6.33x** hiệu quả tìm nghiệm khả thi |
-| $F_{2,\text{CV}}$ ($\uparrow$) | `0.4151` | `0.5807` | **`0.5973`** | `+0.1822` |
-| $\text{FPR}_{\text{CV}}$ ($\le 0.22$) | `0.0592` | `0.1975` | **`0.2184`** | Đạt ràng buộc $g_2 \le 0$ |
-| $\text{ROC-AUC}_{\text{CV}}$ / $\text{PR-AUC}_{\text{CV}}$ | `0.7652` / `0.5356` | `0.7787` / `0.5551` | **`0.7827` / `0.5558`** | Tăng phân tách xác suất |
-| Chi phí kỳ vọng CV / KH ($\downarrow$) | `0.7307` | `0.5773` | **`0.5605`** | `-0.1702` (`-23.29%`) |
-| Độ trễ CV $T_{\text{inf}}$ ($\le 20.0\text{ ms}$) | `28.49 ms` (Vi phạm) | `17.58 ms` | **`17.09 ms`** | `-11.40 ms` (`-40.01%`) |
-| Hàm phạt $F_{\text{penalized}}$ ($\downarrow$) | `1.4852` | `0.4193` | **`0.4027`** | Giảm phạt hoàn toàn về $1 - F_2$ |
-| Tính khả thi CV (`is_feasible_cv`) | `False` | `True` | **`True`** | Thỏa mãn đồng thời $g_1, g_2$ |
-| **Kết quả Tập Test Độc lập (6.000 mẫu)** | | | | |
-| **$F_{2,\text{test}}$** ($\uparrow$) | `0.4033` | `0.5795` | **`0.5860`** | **`+0.1827` (`+45.30%`)** |
-| **Recall** / **Precision** (Test) | `0.3700` / `0.6303` | `0.6172` / `0.4659` | **`0.6323`** / `0.4533` | Recall **`+26.23%`** tuyệt đối |
-| **$\text{FPR}_{\text{test}}$** ($\le 0.22$) | `0.0616` | `0.2009` | **`0.2166`** | Thỏa mãn $\le 0.22$ (`slack = -0.0034`) |
-| $\text{ROC-AUC}_{\text{test}}$ / $\text{PR-AUC}_{\text{test}}$ | `0.7506` / `0.5317` | `0.7736` / `0.5492` | **`0.7728` / `0.5473`** | Vượt trội Baseline rõ rệt |
-| **Chi phí kỳ vọng / KH (Test)** ($\downarrow$) | `0.7447` | `0.5798` | **`0.5753`** | **Giảm $22.74\%$** tổn thất tài chính |
-| **Tổng chi phí tổn thất (Test)** ($\downarrow$) | `4,468` | `3,479` | **`3,452`** | Tiết kiệm **1,016 đơn vị** chi phí |
-| **Độ trễ Test $T_{\text{inf}}$** ($\le 20.0\text{ ms}$) | `27.35 ms` (**Vi phạm**) | `18.40 ms` | **`17.00 ms`** | **`-10.35 ms` (`-37.84%`)**, `slack = -3.00 ms` |
-| Tính khả thi Test (`is_feasible_test`) | **`False`** | `True` | **`True`** | Đạt cả 2 ràng buộc cứng |
-
-Bảng 5.2 chi tiết hóa **Ma trận Nhầm lẫn (Confusion Matrix)** trên 6.000 khách hàng của tập Test (`1.327` ca vỡ nợ thực tế và `4.673` khách hàng tốt) tại `seed = 42`:
-
-| Phương pháp | True Negative (TN) | False Positive (FP) | False Negative (FN) | True Positive (TP) | Tỷ lệ phát hiện vỡ nợ (Recall) | Tổng chi phí ($5\cdot FN + FP$) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Baseline** | `4,385` | `288` | **`836`** | `491` | `37.00%` (491 / 1.327) | `4,468` |
-| **Random Search** | `3,734` | `939` | `508` | `819` | `61.72%` (819 / 1.327) | `3,479` |
-| **Optuna TPE** | `3,661` | `1,012` | **`488`** | **`839`** | **`63.23%` (839 / 1.327)** | **`3,452` (-22.74%)** |
-
-Nhìn vào Ma trận Nhầm lẫn, Baseline bỏ sót tới **836 khách hàng vỡ nợ**, tạo ra gánh nặng chi phí $5 \times 836 = 4.180$ đơn vị chỉ riêng từ nhóm $FN$. Optuna TPE bắt được thêm **+348 khách hàng vỡ nợ** (giảm $FN$ từ `836` xuống `488`, tức giảm **$41.63\%$** số ca vỡ nợ bị lọt lưới), trong khi số ca từ chối nhầm $FP$ chỉ dừng ở `1.012 / 4.673` ($\text{FPR} = 21.66\% \le 22\%$). Kết quả ròng là tổng tổn thất tài chính giảm từ `4,468` xuống `3,452` (**giảm $22.74\%$**).
+4. **Vai trò của `multivariate=True`:** TPE nguyên thủy giả định các biến độc lập ($l(x) = \prod_j l_j(x_j)$), bỏ qua tương quan chéo. Phiên bản **Multivariate TPE** (Falkner et al., 2018) ước lượng mật độ đồng thời trên toàn bộ vector 7 chiều, nhờ đó học trực tiếp hai cặp tương quan sống còn của bài toán: (i) tổ hợp $(n_{\text{est}}, d_{\max}, s_{\text{leaf}})$ để khóa $N_{\text{nodes}} \le 100{,}000$, và (ii) cặp $(w_{\text{pos}}, \tau)$ để giữ $\text{FPR} \le 0.22$ sát biên tối ưu $F_2$. Trong mỗi seed, 10 trials đầu (`0..9`) là pha khởi động ngẫu nhiên (startup trials) hoàn toàn trùng khớp với Random Search, 30 trials sau (`10..39`) do Multivariate TPE dẫn hướng.
 
 ---
 
-### 5.2. Phân tích Tốc độ Hội tụ & Hiệu quả Tìm Vùng Khả thi
+## CHƯƠNG 4. DỮ LIỆU & THIẾT KẾ THỰC NGHIỆM
 
-![Biểu đồ Hội tụ](../figures/01_convergence_plot.png)
-*Hình 5.1: Đường hội tụ hàm mục tiêu phạt $F_{\text{penalized}}(x)$ (trái) và $F_{2,\text{CV}}$ khả thi tốt nhất (phải) qua 40 trials giữa Random Search và Optuna Multivariate TPE.*
+### 4.1. Nguồn gốc, Phiên bản, Bản quyền và Đặc điểm Dữ liệu
+Đồ án sử dụng bộ dữ liệu benchmark công khai **Default of Credit Card Clients Dataset** (Đài Loan, 04–09/2005) do I-Cheng Yeh & Che-hui Lien (2009) công bố trên *Expert Systems with Applications* (36(2), 2473–2480):
+- **Nguồn chính thức:** UCI Machine Learning Repository (`https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients`), **DOI:** `10.24432/C55S3H`.
+- **Phân phối tái lập trên OpenML:** Dataset ID **`42477`** (`default-of-credit-card-clients`, Version `1`, nạp trực tiếp qua `fetch_openml(data_id=42477)`).
+- **Quyền sử dụng (License):** **`CC BY 4.0`** (dữ liệu đã ẩn danh hoàn toàn, không chứa PII, được phép công khai trên GitHub kèm trích dẫn nguồn).
+- **Cấu trúc & EDA:** Gồm **30.000 hồ sơ** và **24 cột** (23 đặc trưng số nguyên `x1`–`x23`: hạn mức `LIMIT_BAL`, nhân khẩu học `SEX/EDUCATION/MARRIAGE/AGE`, lịch sử trả nợ 6 tháng `PAY_0`–`PAY_6`, sao kê `BILL_AMT1`–`6`, thanh toán `PAY_AMT1`–`6`; cùng 1 nhãn nhị phân `y`). Không có giá trị khuyết (`0` missing). Phân bố lớp mất cân bằng **3.52 : 1** (`6.636` vỡ nợ = `22.12%`, `23.364` bình thường = `77.88%`). Biến `PAY_0` mang tín hiệu phi tuyến rất mạnh: nhóm trả đúng hạn (`PAY_0 <= 0`) chỉ có tỷ lệ vỡ nợ $12.8\%–16.8\%$, nhưng trễ hạn 1, 2 và 3 tháng lần lượt vọt lên **$33.95\%$**, **$69.14\%$** và **$75.78\%$**.
 
-Từ Hình 5.1, hai điểm khác biệt căn bản giữa hai bộ giải bộc lộ rõ rệt:
-1. **Khả năng thoát khỏi vùng phạt ngay từ giai đoạn đầu:** Đường cong $F_{\text{penalized}}$ (bên trái) của Optuna TPE nhanh chóng hạ xuống dưới $0.55$ ngay ở các trials đầu tiên và liên tục tinh chỉnh về `0.4027`, trong khi Random Search mắc kẹt lâu trong vùng bị phạt cao (khoảng `1.0`–`3.7`) tới tận trial ~28 mới bắt đầu tiệm cận vùng khả thi.
-2. **Chất lượng nghiệm khả thi (bên phải):** Optuna TPE tìm thấy nghiệm khả thi đầu tiên từ rất sớm (trial 3) với $F_{2,\text{CV}} \approx 0.470$, nhảy vọt lên $0.544$ ở trial 7, đạt $0.581$ ở trial 19 và tiếp tục leo lên đỉnh **`0.5973`** ở các trials 34–40. Ngược lại, Random Search suốt 27 trials đầu tiên gần như không cải thiện được cận khả thi tốt nhất vì các mẫu ngẫu nhiên có $F_2$ cao thường vi phạm độ trễ ($n_{\text{est}}$ lớn) hoặc vi phạm FPR ($\tau$ quá thấp), chỉ đến trial 28 mới chạm được `0.5807` và đi ngang cho tới hết trial 40.
-
----
-
-### 5.3. Phân tích Biên Pareto giữa Hiệu năng ($F_2$) và Độ trễ ($T_{\text{inf}}$)
-
-![Biểu đồ Biên Pareto](../figures/02_pareto_f2_latency.png)
-*Hình 5.2: Không gian đánh đổi giữa $F_{2,\text{CV}}$ và Độ trễ suy luận $T_{\text{inf}}$ qua toàn bộ 40 trials của mỗi thuật toán cùng Biên Pareto khả thi.*
-
-Hình 5.2 minh họa trực quan lý do vì sao tối ưu hóa có ràng buộc trong không gian 7 chiều lại khó đối với tìm kiếm mù (Random Search):
-- **Tỷ lệ tìm được nghiệm khả thi:** Trong 40 trials, Random Search chỉ có **3/40 (7.5%)** điểm rơi vào vùng xanh bên trái đường đỏ $T_{\max} = 20.0\text{ ms}$ và thỏa mãn $\text{FPR} \le 0.22$ (37/40 trials còn lại bị đánh dấu `X` vì vi phạm một hoặc cả hai ràng buộc). Trong khi đó, Optuna Multivariate TPE tạo ra **19/40 (47.5%)** nghiệm hoàn toàn khả thi — **cao gấp 6.33 lần** — cho thấy mô hình phân phối hậu nghiệm đa biến của TPE đã khoanh vùng chính xác miền $(n_{\text{est}}, d_{\max}, s_{\text{leaf}})$ có độ trễ thấp.
-- **Vị trí trên Biên Pareto:** Điểm Baseline (`F2_cv=0.4151, Latency=28.49ms`) nằm lọt thỏm sâu trong vùng vi phạm (vùng đỏ bên phải). Ngược lại, nghiệm tối ưu của Optuna TPE (`F2_cv=0.5973, Latency=17.09ms`) nằm ở góc trên cùng bên trái của vùng khả thi, chiếm giữ đỉnh của **Biên Pareto khả thi** — đạt hiệu năng cao nhất trong nhóm mô hình dưới 20 ms và giữ khoảng trống an toàn gần 3 ms so với đường biên 20.0 ms.
+### 4.2. Thiết kế Thực nghiệm Công bằng và Chống Rò rỉ Dữ liệu
+Toàn bộ thí nghiệm được chuẩn hóa trong `src/` theo quy trình chống rò rỉ nghiêm ngặt:
+- **Phân chia dữ liệu (`src/data_loader.py`):** Chuyển đặc trưng sang `float32`, chia Stratified Train/Test tỷ lệ `80% / 20%` (`SEED = 42`) tạo **24.000 mẫu Train** (5.309 vỡ nợ = $22.12\%$) và **6.000 mẫu Test độc lập** (1.327 vỡ nợ = $22.12\%$). Tập Test bị khóa hoàn toàn trong suốt quá trình tối ưu và phân tích độ nhạy ngưỡng.
+- **Đánh giá nội bộ (CV) & Ngân sách:** Tất cả 4 phương pháp dùng chung 3-Fold Stratified CV trên 24.000 mẫu Train (16.000 train / 8.000 val mỗi fold). Random Search và Optuna TPE cùng có ngân sách `N_TRIALS = 40` trials/seed.
+- **Đa hạt giống cho bộ tối ưu (3 Optimization Seeds):** Để tránh sai lệch kết luận do chỉ chạy 1 seed với thuật toán stochastic, cả 4 phương pháp được chạy qua **3 optimization seeds độc lập `OPT_SEEDS = [42, 100, 2024]`** (tổng 120 trials/bộ giải), ghi nhận thời gian tìm kiếm thuần `search_runtime_sec` (đã tách riêng thời gian đo độ trễ báo cáo) và báo cáo `Mean ± Std`.
+- **Chọn phương pháp thắng tự động & Nguồn kết quả duy nhất:** Phương pháp chiến thắng được chọn hoàn toàn tự động theo trung bình `f2_cv` khả thi cao nhất qua 3 seeds (`select_winning_method`, không hardcode). Mọi đánh giá trên tập Test đi qua bộ đệm `evaluate_on_test_cached` để mỗi cặp `(config, seed)` chỉ chạy đúng 1 lần, loại bỏ hoàn toàn sai lệch số liệu giữa các file CSV/JSON.
+- **Độ nhạy ngưỡng trên OOF Train & Ổn định 5 seeds RF:** Quét 81+1 mức ngưỡng $\tau \in [0.10, 0.90]$ trên **Out-of-Fold predictions của 24.000 mẫu Train** (tuyệt đối không dùng tập Test). Cấu hình đại diện `seed=42` của cả 4 phương pháp tiếp tục được kiểm định độ ổn định huấn luyện RF trên 5 seeds `STABILITY_SEEDS = [42, 100, 2024, 777, 999]`.
+- **Môi trường & Đo độ trễ báo cáo:** `Windows 11`, `Python 3.13.2`, `scikit-learn 1.8.0`, `optuna 5.0.0`, `numpy 2.2.4`, `pandas 2.3.3`. Hàm `measure_inference_latency_ms` chạy cố định đơn luồng **`n_jobs=1`**, thực hiện **3 lần warmup** và lấy **trung vị (`np.median`) của 20 lần đo** trên lô chuẩn 6.000 mẫu để loại bỏ nhiễu CPU.
 
 ---
 
-### 5.4. Giải mã Cơ chế Sâu: Tại sao Cấu hình Tối ưu của Optuna TPE Hoạt động Vượt trội?
+## CHƯƠNG 5. KẾT QUẢ THỰC NGHIỆM
 
-Một câu hỏi trọng tâm mang tính khoa học và thực tiễn là: **vì sao cấu hình `n_estimators=71, max_depth=21, min_samples_split=16, min_samples_leaf=19, max_features=0.3589, class_weight_pos=4.112, tau=0.4592` lại đồng thời đạt 4 mục tiêu tưởng chừng mâu thuẫn: tăng $F_2$ lên 0.5860, giảm tổn thất 22.74%, nén độ trễ xuống 17.00 ms và ổn định 5/5 seeds?** Có thể phân tích qua ba cơ chế cộng hưởng sau:
+### 5.1. Kiểm chứng Công bằng 10 Startup Trials (`0..9`)
+Trước khi so sánh kết quả, hệ thống chạy tự động hàm `verify_startup_trials_match` đối chiếu 10 trials khởi động đầu tiên giữa `trials_random_search.csv` và `trials_optuna_tpe.csv` trên cả 3 optimization seeds:
 
-#### (a) Cơ chế nén độ trễ nhưng vẫn bảo toàn năng lực phân biệt: `n_estimators = 71` + `max_depth = 21` + `min_samples_leaf = 19` + `min_samples_split = 16`
-- **Cắt giảm 29% số cây cần duyệt (`100 -> 71`):** Số lượng cây giảm trực tiếp làm giảm số vòng lặp dự báo trên mỗi cây và giảm chi phí đồng bộ/tổng hợp mảng xác suất giữa 24 luồng CPU (`n_jobs=-1`). Quan trọng hơn, mức $71$ cây vẫn nằm trên ngưỡng bão hòa giảm phương sai của Random Forest (thường ổn định từ 60–80 cây trên dữ liệu tabular 23 chiều), tránh hiện tượng thiếu cây gây dao động xác suất.
-- **Điều chuẩn cấu trúc lá (`min_samples_leaf = 19`, `min_samples_split = 16`):** Đây là yếu tố then chốt phân biệt Optuna TPE với Baseline (`leaf=1, split=2`). Với 24.000 mẫu huấn luyện (16.000 mẫu/fold trong CV), việc ép mỗi nút lá phải chứa tối thiểu 19 mẫu và chỉ tách nút khi có ít nhất 16 mẫu giới hạn số nút lá tối đa theo lý thuyết xuống cỡ $\le 16.000 / 19 \approx 842$ lá thay vì hàng nghìn lá đơn lẻ như Baseline. Điều này mang lại **hai lợi ích kép**:
-  1. **Tăng tốc độ suy luận thực tế:** Cây gọn nhẹ hơn nằm vừa vặn trong bộ nhớ đệm CPU (L1/L2 cache), độ sâu đường đi trung bình $\bar{d}$ giảm mạnh dù trần `max_depth` được mở tới `21`. Kết quả là thời gian suy luận giảm tới **37.84%** (`27.35 ms -> 17.00 ms` trên Test).
-  2. **Chống quá khớp và làm mượt xác suất (Probability Smoothing):** Tại các nút lá có $\ge 19$ mẫu, tỷ lệ mẫu vỡ nợ $\hat{p}_b(y=1|x)$ là ước lượng thống kê có độ tin cậy cao hơn hẳn các lá 1–2 mẫu của Baseline, giải thích vì sao `ROC-AUC` và `PR-AUC` của Optuna TPE vẫn vượt xa Baseline (`0.7728` vs `0.7506` trên Test).
-- **Vì sao `max_depth = 21` tốt hơn `max_depth = 6` của Random Search?** Random Search tìm được cấu hình nông `max_depth = 6` (`n_estimators = 98`), khiến nhiều nhánh phức tạp (chẳng hạn sự tương tác giữa lịch sử trễ hạn 6 tháng `PAY_0..PAY_6`, tỷ lệ sử dụng hạn mức `BILL_AMT1 / LIMIT_BAL` và biến nhân khẩu học) bị cắt cụt sớm ở tầng 6. Ngược lại, Optuna TPE cho phép `max_depth = 21` để những phân vùng dữ liệu có tín hiệu mạnh vẫn được rẽ nhánh sâu tới nơi cần thiết, nhưng lại dùng `min_samples_leaf = 19` để ngăn những vùng nhiễu mọc sâu vô ích. Nhờ sự kết hợp tinh tế này (`max_depth=21` + `min_samples_leaf=19`), Optuna TPE vừa đạt $F_{2,\text{CV}} = 0.5973$ cao hơn Random Search (`0.5807`), vừa cần ít cây hơn (`71` vs `98`) nên **nhanh hơn và ổn định hơn hẳn về độ trễ**!
+| Optimization Seed | Số trial kiểm tra | Khớp 7 tham số | `max \|ΔF2_cv\|` | `max \|ΔTotalNodes\|` | Khớp `is_feasible` | Tương quan độ trễ 1T | Kết luận |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `42` | 10 (`0..9`) | 10/10 | `0.00e+00` | `0.00e+00` | **10 / 10** | `r = 0.9985` | **PASS** |
+| `100` | 10 (`0..9`) | 10/10 | `0.00e+00` | `0.00e+00` | **10 / 10** | `r = 0.9991` | **PASS** |
+| `2024` | 10 (`0..9`) | 10/10 | `0.00e+00` | `0.00e+00` | **10 / 10** | `r = 0.9997` | **PASS** |
 
-#### (b) Cơ chế cân bằng Độ chính xác từng cây và Tính đa dạng: `max_features = 0.3589`
-- Baseline dùng `max_features = 'sqrt'`, với 23 đặc trưng thì $\lfloor\sqrt{23}\rfloor = 4$ (hoặc $\approx 20.9\%$). Khi tập dữ liệu có một nhóm nhỏ đặc trưng cực mạnh (`PAY_0`, `PAY_2`, `LIMIT_BAL`) xen lẫn nhiều đặc trưng có độ nhiễu cao (`BILL_AMT4..6`, `PAY_AMT4..6`), việc chỉ bốc 4 đặc trưng mỗi nút khiến nhiều phép chia ở tầng trên bỏ lỡ biến dẫn đường quan trọng, làm từng cây yếu đi.
-- Ngược lại, Random Search chọn `max_features = 0.7065` (~16 đặc trưng/nút) làm các cây trở nên quá giống nhau (tương quan giữa các cây cao).
-- Optuna TPE chọn điểm ngọt **`max_features = 0.3589`** ($\approx 8$ đặc trưng trên 23 đặc trưng mỗi lần chia): đủ lớn để xác suất bắt trúng các biến lịch sử trả nợ quan trọng tăng lên rõ rệt, nhưng vẫn đủ nhỏ để bảo toàn sự đa dạng giữa 71 cây quyết định. Nhờ chất lượng từng cây tăng lên, mô hình chỉ cần 71 cây mà vẫn đạt `ROC-AUC_cv = 0.7827` (cao nhất trong 3 phương pháp).
+Kết quả xác nhận 100% tính tất định và công bằng tuyệt đối ở giai đoạn khởi động giữa hai bộ tối ưu.
 
-#### (c) Cơ chế cộng hưởng Huấn luyện – Ra quyết định: `class_weight_pos = 4.112` + `decision_threshold = 0.4592`
-- Trên tập dữ liệu có tỷ lệ vỡ nợ $22.12\%$ (tỷ lệ âm/dương $\approx 3.52 : 1$), khi dùng `class_weight=None` và $\tau = 0.50$, xác suất dự báo $\hat{p}$ của phần lớn nhóm rủi ro trung bình-cao nằm trong khoảng $[0.25, 0.49]$, bị Baseline phân loại là "an toàn", dẫn đến Recall thảm hại (`0.3700`) và chi phí `4,468`.
-- Khi áp đặt `class_weight_pos = 4.112` (lớn hơn một chút so với tỷ lệ nghịch đảo lớp $3.52$), bài toán huấn luyện tự động cân bằng lại độ bất thuần Gini: các nhánh phân tách lớp vỡ nợ được ưu tiên tạo lập, đồng thời phân phối xác suất hậu nghiệm $\hat{p}$ của toàn bộ khách hàng được dịch chuyển sang phải về phía vùng $[0.40, 0.70]$.
-- Tuy nhiên, nếu giữ ngưỡng mặc định $\tau = 0.50$ trên mô hình có `class_weight_pos = 4.112`, mô hình vẫn hơi bảo thủ nhẹ so với mục tiêu $F_2$ (nơi Recall nặng gấp đôi Precision). Còn nếu hạ $\tau$ quá sâu xuống $\sim 0.40$, tỷ lệ báo động giả $\text{FPR}$ sẽ lập tức vượt ngưỡng trần $0.22$.
-- Nhờ tối ưu **đồng thời** trong không gian đa biến, Optuna Multivariate TPE đặt điểm ngưỡng $\tau^* = 0.4592$ khớp vừa khít vào vùng biên khả thi: đạt $\text{FPR}_{\text{test}} = 0.2166 \le 0.22$, đẩy Recall lên $0.6323$ (+348 khách hàng vỡ nợ được cảnh báo sớm), nâng $F_{2,\text{test}}$ từ `0.4033` lên **`0.5860`** và hạ tổng chi phí tổn thất từ `4,468` xuống **`3,452` (-22.74%)**.
+### 5.2. So sánh Định lượng Đa hạt giống (3 Seeds `Mean ± Std`) và Cấu hình Đại diện
+Bảng 5.1 tổng hợp kết quả từ `results/summary_comparison.csv` qua 3 optimization seeds `[42, 100, 2024]`:
 
----
+| Phương pháp | `best_f2_cv` (Mean ± Std) | Tỷ lệ khả thi (`feasible_rate`) | `f2_test` (Mean ± Std) | `fpr_test` (Mean ± Std) | `roc_auc_test` (Mean ± Std) | `pr_auc_test` (Mean ± Std) | Chi phí Test / KH | `total_nodes_test` (Mean ± Std) | Độ trễ 1T Test (ms) | Search time (s) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Baseline_Default`** | `0.4111 ± 0.0067` | `0.00%` | `0.4039 ± 0.0016` | `0.0630 ± 0.0012` | `0.7529 ± 0.0021` | `0.5313 ± 0.0006` | `0.7446 ± 0.0016` | `692,925 ± 1,149` | `64.88 ± 1.57` | `0.85 ± 0.03` |
+| **`Baseline_Balanced`** | `0.3840 ± 0.0027` | `0.00%` | `0.3819 ± 0.0025` | `0.0569 ± 0.0008` | `0.7539 ± 0.0018` | `0.5303 ± 0.0010` | `0.7660 ± 0.0031` | `770,807 ± 329` | `64.53 ± 0.36` | `0.83 ± 0.03` |
+| **`Random Search`** | `0.5795 ± 0.0034` | `34.17% ± 12.33%` | `0.5764 ± 0.0029` | `0.1964 ± 0.0041` | `0.7698 ± 0.0059` | **`0.5487 ± 0.0004`** | `0.5827 ± 0.0028` | `48,552 ± 73,349` | `27.06 ± 23.29` | `82.13 ± 3.84` |
+| **`Optuna TPE`** *(Thắng)* | **`0.5873 ± 0.0060`** | **`47.50% ± 20.46%`** | **`0.5835 ± 0.0041`** | `0.2138 ± 0.0098` | **`0.7721 ± 0.0043`** | `0.5469 ± 0.0032` | **`0.5779 ± 0.0029`** | `49,509 ± 44,013` | `27.28 ± 5.49` | **`60.53 ± 12.10`** |
 
-### 5.5. Phân tích Độ nhạy Ngưỡng Quyết định ($\tau \in [0.10, 0.90]$)
+Bộ chọn động xác định **Optuna TPE** là phương pháp thắng với $F_{2,\text{CV}} = 0.5873 \pm 0.0060$ và $F_{2,\text{test}} = 0.5835 \pm 0.0041$ — vượt trội Random Search trên **cả 3/3 seeds** (`0.5882` vs `0.5795`; `0.5810` vs `0.5760`; `0.5813` vs `0.5738`), đồng thời đạt tỷ lệ trial khả thi cao hơn (`47.50%` vs `34.17%`) và thời gian tìm kiếm nhanh hơn **26.3%** (`60.53 s` vs `82.13 s`).
 
-![Độ nhạy ngưỡng quyết định](../figures/03_threshold_cost_sensitivity.png)
-*Hình 5.3: Đường cong biến thiên của $F_2$-score, $\text{FPR}$ (trên) và Chi phí tài chính kỳ vọng / khách hàng (dưới) theo ngưỡng quyết định $\tau \in [0.10, 0.90]$ trên mô hình Optuna RF tối ưu tại tập Test.*
+Bảng 5.2 trình bày **Ma trận Nhầm lẫn và Chỉ số chi tiết trên 6.000 mẫu Test** của cấu hình đại diện tại `seed = 42` (`1.327` ca vỡ nợ, `4.673` khách hàng tốt):
 
-Hình 5.3 làm sáng tỏ bản chất bài toán đánh đổi tại ngưỡng ra quyết định trên mô hình Optuna RF (`seed=42`):
-- **Vùng $\tau < 0.455$ (Vùng trắng bên trái):** Mặc dù đường cong $F_2$ (xanh dương) còn có thể đạt giá trị nhỉnh hơn quanh $\tau \approx 0.30$–$0.40$, nhưng đường cong $\text{FPR}$ (đỏ nét đứt) vọt lên rất nhanh vượt quá đường trần `FPR = 0.22` (từ ~25% đến >80%). Mọi ngưỡng trong vùng này đều **vi phạm ràng buộc $g_2(x) \le 0$** vì gây quá nhiều báo động giả làm gián đoạn khách hàng tốt.
-- **Vùng $\tau \ge 0.455$ (Vùng nền xanh lá khả thi $\text{FPR} \le 0.22$):** Trong toàn bộ vùng khả thi này, khi tăng $\tau$ từ `0.459` lên `0.90`, $\text{FPR}$ tiếp tục giảm nhưng $F_2$-score sụt giảm đơn điệu và **chi phí tổn thất tài chính (tím) tăng vọt** theo hình chữ J (từ `0.575` lên gần `0.98` tại $\tau = 0.90$) do bỏ lọt ngày càng nhiều nợ xấu ($5 \times FN$).
-- **So sánh $\tau^* = 0.4592$ với $\tau = 0.50$ trên cùng mô hình Optuna RF:** Theo chú thích trực tiếp trên Hình 5.3 (bước lưới 0.01), nếu chỉ giữ ngưỡng $\tau = 0.50$, chi phí tổn thất là `0.585`/KH (`3,510` tổng chi phí); khi hạ xuống đúng điểm biên tối ưu $\tau^* = 0.4592$, chi phí giảm xuống `0.5753`/KH (`3,452` tổng chi phí — tiết kiệm thêm ~60 đơn vị chi phí trên tập Test so với việc dùng $\tau=0.50$ trên cùng mô hình đã tune, đồng thời $F_2$ đạt đỉnh trong vùng khả thi). Điều này khẳng định tối ưu ngưỡng $\tau$ mang lại giá trị gia tăng rõ ràng ngay cả sau khi đã tối ưu siêu tham số và `class_weight`.
+| Phương pháp (`seed = 42`) | TN | FP | FN | TP | Recall / Precision | $F_{2,\text{test}}$ | $\text{FPR}_{\text{test}}$ | Tổng chi phí ($5FN+FP$) | `total_nodes_test` | Độ trễ 1T | Khả thi Test |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Baseline_Default`** | `4,385` | `288` | `836` | `491` | `37.00%` / `63.03%` | `0.4033` | `0.0616` | `4,468` | `693,842` | `66.51 ms` | `False` |
+| **`Baseline_Balanced`** | `4,410` | `263` | `863` | `464` | `34.97%` / `63.82%` | `0.3844` | `0.0563` | `4,578` | `770,452` | `64.34 ms` | `False` |
+| **`Random Search`** | `3,734` | `939` | `508` | `819` | `61.72%` / `46.59%` | `0.5795` | `0.2009` | `3,479` (`-22.14%`) | **`9,934`** | **`16.53 ms`** | **`True`** |
+| **`Optuna TPE`** | `3,621` | `1,052` | **`479`** | **`848`** | **`63.90%`** / `44.63%` | **`0.5882`** | `0.2251` | **`3,447` (`-22.85%`)** | `22,669` (`-96.73%`) | `21.02 ms` | `False` *(FPR)* |
 
----
+So với `Baseline_Default`, nghiệm đại diện của Optuna TPE (`n_est=87, max_depth=8, min_samples_split=2, min_samples_leaf=12, max_features=0.5786, w_pos=5.3094, tau=0.5392`) phát hiện thêm **+357 ca vỡ nợ** (`TP`: 491 $\to$ 848), cắt giảm **22.85%** tổn thất tài chính (`4,468 -> 3,447`, tiết kiệm `1,021` đơn vị) và nén quy mô rừng cây giảm **96.73%** (`693,842 -> 22,669` nút; độ trễ đơn luồng giảm từ `66.51 ms` xuống `21.02 ms`).
 
-### 5.6. Kiểm định Độ ổn định Đa hạt giống (5 Random Seeds)
+### 5.3. Phân tích Hội tụ Đa hạt giống & Biên Pareto
+![Biểu đồ Hội tụ Đa hạt giống](../figures/01_convergence_plot.png)
+*Hình 5.1: Đường hội tụ `Mean ± Std` qua 3 optimization seeds của hàm mục tiêu phạt $F_{\text{penalized}}$ (trái, thang log) và $F_{2,\text{CV}}$ khả thi tốt nhất (phải).*
 
-![Kiểm định ổn định 5 seeds](../figures/04_stability_boxplot.png)
-*Hình 5.4: Phân phối $F_{2,\text{test}}$ (trái) và Độ trễ suy luận $T_{\text{inf}}$ (phải) qua 5 hạt giống ngẫu nhiên `[42, 100, 2024, 777, 999]`.*
+Hình 5.1 minh họa trực quan tính công bằng: trong 10 trials đầu tiên (bên trái đường kẻ dọc), hai đường cong của Random Search và Optuna TPE **chồng khít 100%**. Ngay từ trial 11 khi Multivariate TPE bắt đầu lấy mẫu từ tỷ số $l(x)/g(x)$, đường hội tụ $F_{2,\text{CV}}$ khả thi của Optuna TPE bứt tốc rõ rệt (đạt trung bình `~0.583` ngay ở trial 18), trong khi Random Search phải đợi tới trial 28 mới tiệm cận `0.5795` với dải phương sai rộng hơn.
 
-Bảng 5.3 tổng hợp kết quả kiểm định độ ổn định qua 5 seeds độc lập (số liệu chi tiết từng seed được trình bày ở Phụ lục B):
+![Biểu đồ Đánh đổi F2 và Tổng số nút cây](../figures/02_pareto_f2_latency.png)
+*Hình 5.2: Mặt phẳng đánh đổi giữa $F_{2,\text{CV}}$ và Tổng số nút cây tất định (`seed=42`) cùng Biên Pareto khả thi.*
 
-| Phương pháp | $F_{2,\text{test}}$ (Mean $\pm$ Std) | $\text{FPR}_{\text{test}}$ (Mean) | Độ trễ $T_{\text{inf}}$ (Mean $\pm$ Std) | Độ trễ Max trong 5 seeds | Tỷ lệ Khả thi 5 seeds |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Baseline** | `0.4039 ± 0.0023` | `0.0617` | `28.22 ± 0.36 ms` | `28.57 ms` | **`0.0%` (0/5)** |
-| **Random Search** | `0.5790 ± 0.0012` | `0.1974` | `19.03 ± 4.84 ms` | `27.52 ms` (Seed 42) | **`80.0%` (4/5)** |
-| **Optuna TPE** | **`0.5862 ± 0.0034`** | `0.2134` | **`16.37 ± 0.38 ms`** | **`16.81 ms`** | **`100.0%` (5/5)** |
+Trên Hình 5.2, cả hai mốc Baseline (`463k` và `519k` nút) nằm hoàn toàn tách biệt về phía vi phạm bên phải. Trong 40 trials của `seed=42`, Optuna TPE đưa được **28/40 (70.0%)** nghiệm vào vùng khả thi (so với 17/40 = 42.5% của Random Search), với nghiệm tối ưu chiếm lĩnh đỉnh **Biên Pareto khả thi** tại `(20,688 nút, F2_cv = 0.5942)`.
 
-Phân tích sâu từ Hình 5.4 và Bảng 5.3 cho thấy một phát hiện kỹ thuật cực kỳ quan trọng về **độ an toàn vận hành (Operational Robustness)**:
-1. **Rủi ro tiềm ẩn của Random Search (`80%` feasible rate):** Dù trong lần đo chuẩn đơn lẻ (`summary_comparison.csv`), Random Search có độ trễ `18.40 ms < 20.0 ms`, nhưng khi chạy lặp lại qua 5 seeds thì tại `seed = 42` trong vòng lặp stability, độ trễ của Random Search bị dao động vọt lên **`27.52 ms`**, kéo độ lệch chuẩn lên tới `4.84 ms`! Nguyên nhân trực tiếp là Random Search dùng **`n_estimators = 98`** — gần tương đương 100 cây của Baseline — khiến thời gian suy luận trung bình (`17.6–19.0 ms`) nằm quá sát đường biên `20.0 ms`. Bất kỳ biến động nhỏ nào từ phân bổ cây hoặc lập lịch luồng CPU đều có thể đẩy mô hình vượt trần SLA.
-2. **Độ tin cậy tuyệt đối của Optuna TPE (`100%` feasible rate, 5/5 seeds):** Nhờ chọn **`n_estimators = 71`** kết hợp **`min_samples_leaf = 19`**, độ trễ trung bình của Optuna TPE qua 5 seeds chỉ là **`16.37 ± 0.38 ms`** (từ `15.94 ms` đến `16.81 ms`), duy trì **biên độ an toàn rộng hơn 3.1–4.0 ms** bên dưới trần $20.0\text{ ms}$. Đồng thời, cả $\text{FPR}$ lẫn $F_2$ đều rất ổn định ($\text{FPR}$ dao động hẹp trong $[0.2108, 0.2166] \le 0.22$, $F_2$ đạt $0.5829$–$0.5907$, chi phí tổng Test dao động từ `3,405` đến `3,472` — luôn thấp hơn Baseline hơn 1.000 đơn vị ở mọi seed).
+### 5.4. Độ nhạy Ngưỡng trên OOF Train & Độ ổn định 5 Seeds RF
+![Phân tích Độ nhạy Ngưỡng trên OOF Tập Train](../figures/03_threshold_cost_sensitivity.png)
+*Hình 5.3: Biến thiên của $F_2$-score, $\text{FPR}$ và Chi phí kỳ vọng theo ngưỡng $\tau \in [0.10, 0.90]$ tính hoàn toàn trên 24.000 mẫu OOF Tập Train (không dùng Test).*
 
----
+Hình 5.3 khẳng định vai trò không thể thay thế của tối ưu ngưỡng $\tau$: trên cấu hình đã gán trọng số lớn `class_weight_pos = 5.3094`, nếu giữ nguyên ngưỡng mặc định $\tau = 0.5000$, $\text{FPR}_{\text{OOF}}$ vọt lên **`0.2862 > 0.22`** (vi phạm nặng). Optuna TPE tự động nâng ngưỡng lên chính xác $\tau^* = 0.5392$, đưa mô hình về đúng ranh giới vùng xanh khả thi ($\text{FPR}_{\text{OOF}} = 0.2190 \le 0.22$, $F_{2,\text{OOF}} = 0.5942$, chi phí `0.5650`/KH).
 
-## MỤC 6. THẢO LUẬN, HẠN CHẾ & KHUYẾN NGHỊ TRIỂN KHAI
+![Kiểm định Độ ổn định 5 Seeds RF](../figures/04_stability_boxplot.png)
+*Hình 5.4: Phân phối $F_{2,\text{test}}$ và Độ trễ đơn luồng (`n_jobs=1`, median 20 lần) của 4 phương pháp qua 5 hạt giống RF `[42, 100, 2024, 777, 999]`.*
 
-### 6.1. Giá trị Ứng dụng Nghiệp vụ & Định cỡ Hệ thống
-Từ góc độ quản trị ngân hàng, kết quả thực nghiệm minh chứng rằng việc đầu tư vào **tối ưu hóa đồng thời cấu trúc mô hình + trọng số + ngưỡng quyết định** mang lại hiệu quả kinh tế trực tiếp mà không cần nâng cấp phần cứng:
-- Trên mỗi lô 6.000 hồ sơ, mô hình phát hiện thêm **+348 khách hàng có nguy cơ vỡ nợ** so với hệ thống mặc định (`839` vs `491`), cắt giảm `22.74%` thiệt hại quy đổi.
-- Với độ trễ trung bình `16.37 ms / 6.000 mẫu` (tương đương thông lượng lý thuyết $\approx 366.500$ hồ sơ/giây trên máy chủ 24 luồng), mô hình hoàn toàn đáp ứng nhu cầu chấm điểm thời gian thực khi mở thẻ hoặc duyệt giao dịch trực tuyến mà vẫn giữ dư địa CPU cho các tác vụ khác.
-
-### 6.2. Các Hạn chế Hiện tại
-1. **Độ nhạy phần cứng của thước đo $T_{\text{inf}}$:** Độ trễ $17.00\text{ ms}$ gắn với môi trường benchmark cụ thể (`24 logical CPUs, Windows 11, scikit-learn 1.8.0, n_jobs=-1`). Khi đưa lên môi trường container có giới hạn tài nguyên (ví dụ 2 hoặc 4 vCPU, `n_jobs=1`), giá trị tuyệt đối của độ trễ sẽ thay đổi tỷ lệ nghịch với số nhân khả dụng.
-2. **Hàm chi phí đồng nhất theo đầu người:** Giả định $C_{FN}=5, C_{FP}=1$ coi tổn thất mọi khách hàng vỡ nợ là như nhau. Trong thực tế, một khách hàng có hạn mức `LIMIT_BAL = 500,000 NT$` khi vỡ nợ gây thiệt hại lớn gấp 10 lần khách hàng có `LIMIT_BAL = 50,000 NT$`.
-3. **Không gian thuật toán & ngân sách tối ưu:** Nghiên cứu mới khảo sát trên `RandomForestClassifier` trong ngân sách 40 trials do hạn chế thời gian 3-Fold CV, chưa mở rộng sang các họ mô hình boosting nhẹ hoặc biên dịch cây suy luận nhanh.
-
-### 6.3. Hướng Mở rộng Trong tương lai
-- **Biên dịch suy luận & Kiểm thử đa môi trường:** Chuyển đổi mô hình Random Forest tối ưu sang định dạng ONNX Runtime hoặc `treelite` để giảm thêm độ trễ suy luận xuống mức dưới $5\text{ ms}$ và loại bỏ hoàn toàn biến động lập lịch luồng Python.
-- **Tối ưu theo Chi phí Cá nhân hóa (Instance-Dependent Cost-Sensitive Learning):** Thay hàm chi phí hằng số $5:1$ bằng hàm tổn thất tỷ lệ theo `BILL_AMT1` / `LIMIT_BAL` (Exposure at Default – EAD) kết hợp hiệu chỉnh xác suất (Isotonic / Platt Calibration) trước khi tối ưu ngưỡng $\tau$.
-- **Mở rộng sang Tối ưu Đa mục tiêu Thực thụ (MOTPE / NSGA-II) & LightGBM:** So sánh Random Forest với LightGBM/XGBoost bằng bộ giải đa mục tiêu `NSGAIISampler` hoặc Multi-objective TPE trong Optuna để trả về tập nghiệm Pareto hoàn chỉnh cho phép Ban Quản trị Rủi ro lựa chọn linh hoạt giữa các mức trần FPR khác nhau theo từng giai đoạn kinh tế.
+Hình 5.4 cho thấy độ ổn định rất cao của phép đo độ trễ đơn luồng sau khi chuẩn hóa: Optuna TPE đạt $F_{2,\text{test}} = 0.5893 \pm 0.0021$ và độ trễ `21.77 ± 0.74 ms` (`22,842` nút); Random Search đạt `0.5790 ± 0.0012` và `16.81 ± 0.28 ms` (`9,918` nút, `5/5` khả thi Test); hai Baseline duy trì độ trễ `65.98–66.39 ms` với `0/5` khả thi.
 
 ---
 
-## MỤC 7. KẾT LUẬN
+## CHƯƠNG 6. THẢO LUẬN
 
-Đồ án đã hoàn thành toàn bộ chu trình từ mô hình hóa toán học, xây dựng pipeline dữ liệu chuẩn sạch chống rò rỉ, cài đặt bộ tối ưu có ràng buộc cho đến kiểm định thống kê độc lập trên bộ dữ liệu benchmark **UCI Default of Credit Card Clients (30.000 mẫu)**:
+### 6.1. Đóng góp thực sự của HPO so với `Baseline_Balanced`
+Một phát hiện phản trực giác nhưng rất có ý nghĩa là `Baseline_Balanced` (`class_weight='balanced'`, $\tau=0.50$) đạt $F_{2,\text{test}} = 0.3819$ — **thấp hơn cả `Baseline_Default` (`0.4039`)** và phình thêm `+77.9k` nút cây. Nguyên nhân cơ học nằm ở chỗ: khi `max_depth=None` và `min_samples_leaf=1`, mỗi cây quyết định mọc sâu cho tới khi các nút lá gần như thuần khiết (chỉ chứa 1–2 mẫu). Việc nâng trọng số lớp thiểu số ép cây tạo thêm nhiều nhánh chia sâu hơn để cô lập các mẫu vỡ nợ nhiễu, dẫn đến overfitting nặng và không nâng được xác suất dự báo trung bình của mẫu vỡ nợ ngoài tập huấn luyện vượt qua ngưỡng `0.50`. Ngược lại, Optuna TPE kết hợp **điều chuẩn lá mạnh** (`min_samples_leaf=12`, `max_depth=8`) giúp làm mượt ước lượng xác suất lá, sau đó mới khuếch đại bằng `class_weight_pos=5.31` và khóa biên bằng $\tau^*=0.5392$, qua đó nâng $F_{2,\text{test}}$ thêm `+0.20` so với `Baseline_Balanced`.
 
-1. **Khẳng định tính cấp thiết của Tối ưu hóa Đồng thời Có Ràng buộc:** Mô hình Random Forest mặc định (`F2_test = 0.4033`, `Latency = 27.35 ms`, `0/5` seeds khả thi) hoàn toàn không đáp ứng được yêu cầu cả về tài chính lẫn hạ tầng. Việc tách rời điều chỉnh ngưỡng hoặc dùng tìm kiếm ngẫu nhiên (`Random Search`) chỉ đạt tỷ lệ trial khả thi $7.5\%$ ($3/40$) và vẫn tiềm ẩn rủi ro vượt trần độ trễ khi chạy đa hạt giống (`80%` khả thi).
-2. **Chứng minh hiệu quả vượt trội của Optuna Multivariate TPE:** Trong cùng ngân sách 40 trials, Optuna Multivariate TPE tìm được $47.5\%$ ($19/40$) trials khả thi và xác định cấu hình tối ưu ($n_{\text{est}}=71, d_{\max}=21, s_{\text{split}}=16, s_{\text{leaf}}=19, f_{\max}=0.3589, w_{\text{pos}}=4.112, \tau=0.4592$) đạt **$F_{2,\text{test}} = 0.5860$** (`+45.30%` so với Baseline), **$\text{FPR}_{\text{test}} = 0.2166 \le 0.22$**, **độ trễ $17.00\text{ ms} \le 20.0\text{ ms}$** (`-37.84%`), **giảm $22.74\%$ tổn thất tài chính** (`4,468 -> 3,452`) và duy trì **độ ổn định khả thi $100\%$ ($5/5$ seeds)** với độ trễ $16.37 \pm 0.38\text{ ms}$.
-3. **Giá trị khoa học & kỹ thuật:** Nghiên cứu cung cấp cơ chế giải thích tường minh về sự hiệp đồng giữa điều chuẩn kích thước lá (`min_samples_leaf=19`) + cắt giảm số cây (`71` cây) để nén độ trễ, và sự kết hợp giữa `class_weight_pos=4.112` với $\tau^*=0.4592$ để tối đa hóa khả năng bắt nợ xấu ngay sát biên $\text{FPR} \le 0.22$.
+### 6.2. Hiện tượng phình số nút cây khi huấn luyện lại từ CV lên Full Train
+Một quy luật cấu trúc rõ rệt xuất hiện khi đối chiếu `total_nodes_cv` (mỗi fold train trên **16.000 mẫu**) và `total_nodes_test` (train lại trên toàn bộ **24.000 mẫu**, tăng $+50\%$ dữ liệu):
+- Với cấu hình giới hạn độ sâu thấp (`max_depth=6..8` như `RS seed=42` hay `TPE seed=42, 100`), số nút cây chỉ tăng nhẹ **`+6.0% đến +9.6%`** (`9,375 -> 9,934`; `20,688 -> 22,669`; `23,534 -> 25,554`), giữ vững $N_{\text{nodes}} \ll 100{,}000$.
+- Ngược lại, với cấu hình cho phép cây mọc sâu (`max_depth=14..25` như `RS seed=100` và `TPE seed=2024`), lượng dữ liệu tăng $+50\%$ cho phép các nhánh tiếp tục phân tách sâu hơn, khiến số nút phình thêm **`+35.2% đến +50.1%`** (`98,490 -> 133,142` và `66,823 -> 100,304`), làm mất tính khả thi trên tập Test dù đạt chuẩn trên CV.
+
+### 6.3. Khoảng cách Tổng quát hóa Ràng buộc (*Constraint Generalization Gap*)
+Tương tự với ràng buộc $g_2(x)$, vì $F_2$-score đơn điệu tăng khi cho phép FPR tăng trong vùng quanh $0.22$, bộ tối ưu mạnh như Optuna TPE có xu hướng **đẩy nghiệm áp sát biên ràng buộc tích cực (active constraint boundary)**. Tại `seed=42`, nghiệm TPE đạt $\text{FPR}_{\text{CV}} = 0.2190$ (khoảng trống an toàn `slack = -0.0010`). Dưới phương sai lấy mẫu tự nhiên giữa tập CV và tập Test 6.000 mẫu, $\text{FPR}_{\text{test}}$ nhích lên **`0.2251`** (vượt trần `+0.0051`, làm `feasible_rate_5seeds = 0.0` dù `total_nodes` chỉ `22.7k`). Trong khi đó, tại `seed=100` (nghiệm TPE có `FPR_cv = 0.2058`, `slack = -0.0142`), mô hình giữ vững **khả thi tuyệt đối trên tập Test** (`FPR_test = 0.2084 <= 0.22`, `total_nodes_test = 25,554 <= 100,000`, $F_{2,\text{test}} = 0.5810$). Bài học kỹ thuật trực tiếp cho triển khai thực tế: **luôn đặt biên đệm an toàn (constraint safety margin) khi tối ưu trên CV** (ví dụ siết `MAX_FPR_CV = 0.20` và `MAX_NODES_CV = 80,000` cho trần production `0.22` và `100,000`).
+
+### 6.4. Hiệu quả Chi phí Tính toán (`search_runtime_sec`)
+Nhờ cơ chế ước lượng mật độ đa biến tránh các cấu hình rừng cây phình to ($n_{\text{est}}$ lớn, $d_{\max}$ sâu, $s_{\text{leaf}}$ nhỏ) vốn tốn nhiều thời gian huấn luyện, Optuna TPE hoàn thành 40 trials trung bình chỉ trong **`60.53 ± 12.10 giây`**, **nhanh hơn 26.3%** so với Random Search (`82.13 ± 3.84 giây`) trên cùng phần cứng và cùng số lần đánh giá.
+
+### 6.5. Phân tích Trường hợp Sai sót (Failure Cases) trên Tập Test
+Phân rã đặc trưng của 4 nhóm kết quả dự báo của mô hình Optuna TPE (`seed=42`) trên 6.000 mẫu Test làm sáng tỏ giới hạn tự nhiên của dữ liệu lịch sử 6 tháng:
+
+| Nhóm dự báo (Test = 6.000) | Số mẫu | Xác suất TB $\bar{p}$ | Trung vị `LIMIT_BAL` | Trung bình `PAY_0` | Tỷ lệ `PAY_0 <= 0` | Tỷ lệ `PAY_0 >= 2` | Trung vị `PAY_AMT1` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **True Positive (TP)** | `848` | `0.801` | `80,000 NT$` | `+1.22` | `24.8%` | `51.8%` | `1,200 NT$` |
+| **False Negative (FN — Bỏ sót)** | **`479`** | `0.411` | **`150,000 NT$`** | **`-0.40`** | **`95.4%`** | **`0.0%`** | `2,249 NT$` |
+| **False Positive (FP — Báo động giả)** | **`1,052`** | `0.696` | **`75,000 NT$`** | **`+0.40`** | `48.1%` | **`18.6%`** | **`408 NT$`** |
+| **True Negative (TN)** | `3,621` | `0.369` | `180,000 NT$` | `-0.39` | `96.7%` | `0.0%` | `3,005 NT$` |
+
+- **479 ca False Negative (Vỡ nợ đột ngột — Sudden Default):** Có tới **`95.4%`** khách hàng bị bỏ sót không hề trễ nợ tháng gần nhất (`PAY_0 <= 0`, `0.0%` trễ $\ge 2$ tháng), sở hữu hạn mức khá cao (`150,000 NT$`) và thanh toán đều đặn (`2,249 NT$`) — gần như **không thể phân biệt về mặt thống kê** với nhóm TN (`96.7%` có `PAY_0 <= 0`, `PAY_0_mean = -0.39`). Đây là các cú sốc vỡ nợ ngoại sinh (mất việc, biến cố cá nhân) nằm ngoài thông tin 23 biến sao kê lịch sử.
+- **1.052 ca False Positive (Rủi ro biên vượt cạn — Near-Default Survivors):** Nhóm này có tín hiệu cảnh báo rõ rệt: `18.6%` từng trễ hạn từ 2 tháng trở lên, hạn mức tín dụng thấp (`75,000 NT$`) và số tiền thanh toán tháng gần nhất cực thấp (`408 NT$`). Trong bối cảnh chi phí $5:1$, việc mô hình đưa nhóm này vào diện cảnh báo hoặc thẩm định bổ sung là quyết định thận trọng hợp lý về mặt quản trị rủi ro.
+
+---
+
+## CHƯƠNG 7. KẾT LUẬN
+
+Đồ án đã hoàn thiện trọn vẹn chuỗi tối ưu hóa khoa học: *Bài toán $\to$ Mô hình hóa tất định $\to$ 2 Baselines $\to$ Tối ưu đa hạt giống $\to$ Kiểm chứng công bằng & chống rò rỉ $\to$ Phân tích cơ chế & ra quyết định*:
+1. **Quyết định lựa chọn phương pháp và cấu hình triển khai:** Chọn **Optuna Multivariate TPE** làm phương pháp tối ưu chính vì thắng nhất quán Random Search trên cả 3 seeds (`best_f2_cv = 0.5873 ± 0.0060`, `f2_test = 0.5835 ± 0.0041`, tỷ lệ khả thi `47.50%`, nhanh hơn `26.3%` thời gian chạy), đồng thời vượt xa cả `Baseline_Default` (`0.4039`) lẫn `Baseline_Balanced` (`0.3819`).
+2. **Điều kiện áp dụng cấu hình vào sản xuất (Production Decision):**
+   - Nếu ưu tiên tối đa $F_2$-score và chấp nhận thẩm định thủ công nhẹ quanh biên $22.5\%$, cấu hình `seed=42` (`n_est=87, depth=8, split=2, leaf=12, feat=0.5786, w_pos=5.3094, tau=0.5392`) đạt **$F_{2,\text{test}}=0.5882$**, giảm **22.85%** tổn thất (`4,468 -> 3,447`) và nén **96.73%** số nút cây (`22,669` nút, độ trễ 1T `21.02 ms`).
+   - Nếu hệ thống áp đặt trần cứng tuyệt đối $\text{FPR} \le 0.22$ trên dữ liệu mới, khuyến nghị sử dụng **nghiệm Optuna TPE tại `seed=100`** (`n_est=142, depth=7, split=5, leaf=10, feat=0.8958, w_pos=2.3999, tau=0.3801`), đạt đồng thời cả hai ràng buộc trên Test (`FPR_test = 0.2084 <= 0.22`, `total_nodes_test = 25,554 <= 100,000`, $F_{2,\text{test}} = 0.5810$, giảm `22.14%` tổn thất), hoặc tinh chỉnh lại ngưỡng $\tau$ với biên đệm `MAX_FPR_CV = 0.20` trên tập OOF Train.
+3. **Hạn chế & Hướng phát triển:** Mở rộng từ ma trận chi phí hằng số $5:1$ sang chi phí theo dư nợ (`LIMIT_BAL` / EAD), bổ sung đặc trưng tỷ lệ sử dụng hạn mức (`BILL_AMT / LIMIT_BAL`) và thu nhập ngoài sao kê để giảm nhóm *Sudden Default*, đồng thời so sánh thêm LightGBM kết hợp tối ưu đa mục tiêu `NSGA-II` / `MOTPE` và biên dịch suy luận bằng ONNX Runtime.
 
 ---
 
 ## TÀI LIỆU THAM KHẢO
 
-1. **Yeh, I. C., & Lien, C. H. (2009).** *The comparisons of data mining techniques for the predictive accuracy of probability of default of credit card clients.* Expert Systems with Applications, 36(2), 2473–2480.
+1. **Yeh, I. C., & Lien, C. H. (2009).** *The comparisons of data mining techniques for the predictive accuracy of probability of default of credit card clients.* Expert Systems with Applications, 36(2), 2473–2480. DOI: `10.24432/C55S3H`.
 2. **Breiman, L. (2001).** *Random Forests.* Machine Learning, 45(1), 5–32.
 3. **Bergstra, J., Bardenet, R., Bengio, Y., & Kégl, B. (2011).** *Algorithms for hyper-parameter optimization.* Advances in Neural Information Processing Systems (NeurIPS), 24, 2546–2554.
-4. **Akiba, T., Sano, S., Yanase, T., Ohta, T., & Koyama, M. (2019).** *Optuna: A next-generation hyperparameter optimization framework.* Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery & Data Mining, 2623–2631.
-5. **Falkner, S., Klein, A., & Hutter, F. (2018).** *BOHB: Robust and efficient hyperparameter optimization at scale.* International Conference on Machine Learning (ICML), 1437–1446.
-6. **Watanabe, S. (2023).** *Tree-Structured Parzen Estimator: Understanding its algorithm components and their roles for better empirical performance.* arXiv preprint arXiv:2304.11127.
+4. **Akiba, T., Sano, S., Yanase, T., Ohta, T., & Koyama, M. (2019).** *Optuna: A next-generation hyperparameter optimization framework.* Proc. 25th ACM SIGKDD, 2623–2631.
+5. **Falkner, S., Klein, A., & Hutter, F. (2018).** *BOHB: Robust and efficient hyperparameter optimization at scale.* Proc. 35th ICML, 1437–1446.
+6. **Watanabe, S. (2023).** *Tree-Structured Parzen Estimator: Understanding its algorithm components and their roles for better empirical performance.* arXiv:2304.11127.
 7. **Pedregosa, F., et al. (2011).** *Scikit-learn: Machine learning in Python.* Journal of Machine Learning Research, 12, 2825–2830.
 
 ---
 
 ## PHỤ LỤC (APPENDIX)
 
-### Phụ lục A. Schema Chi tiết 24 Cột của Bộ dữ liệu `data/credit_risk_uci.csv`
+### Phụ lục A. Không gian Tìm kiếm $\Omega$ và Cấu hình Các Mốc Baseline
 
-| Cột CSV | Tên chuẩn UCI | Kiểu | Khoảng giá trị | Mô tả nghiệp vụ |
-| :--- | :--- | :---: | :---: | :--- |
-| `x1` | `LIMIT_BAL` | `int64` | `[10,000 ; 1,000,000]` | Hạn mức tín dụng được cấp (NT$) |
-| `x2` | `SEX` | `int64` | `{1, 2}` | Giới tính (`1` = Nam, `2` = Nữ) |
-| `x3` | `EDUCATION` | `int64` | `{0, 1, 2, 3, 4, 5, 6}` | Học vấn (`1`: Sau ĐH, `2`: ĐH, `3`: THPT, `4`: Khác, `0/5/6`: Chưa rõ) |
-| `x4` | `MARRIAGE` | `int64` | `{0, 1, 2, 3}` | Hôn nhân (`1`: Kết hôn, `2`: Độc thân, `3`: Khác, `0`: Chưa rõ) |
-| `x5` | `AGE` | `int64` | `[21 ; 79]` | Độ tuổi khách hàng (năm) |
-| `x6`–`x11` | `PAY_0`, `PAY_2`–`PAY_6` | `int64` | `[-2 ; 8]` | Lịch sử trạng thái trả nợ từ tháng 09/2005 đến 04/2005 (`-2`: không phát sinh, `-1`: trả đủ, `0`: quay vòng, `1..8`: trễ `1..8` tháng) |
-| `x12`–`x17` | `BILL_AMT1`–`BILL_AMT6` | `int64` | `[-339,603 ; 1,664,089]` | Dư nợ sao kê hàng tháng từ tháng 09/2005 đến 04/2005 (NT$) |
-| `x18`–`x23` | `PAY_AMT1`–`PAY_AMT6` | `int64` | `[0 ; 1,684,259]` | Số tiền đã thanh toán hàng tháng từ tháng 09/2005 đến 04/2005 (NT$) |
-| `y` | `default.payment.next.month` | `int64` | `{0, 1}` | Biến mục tiêu (`1`: Vỡ nợ tháng kế tiếp, `0`: Bình thường), chuẩn hóa thành `target` |
+| Biến quyết định | Ký hiệu | Kiểu | Miền tìm kiếm $\Omega$ | `Baseline_Default` | `Baseline_Balanced` |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `n_estimators` | $n_{\text{est}}$ | Nguyên | $\{50, \dots, 250\}$ | `100` | `100` |
+| `max_depth` | $d_{\max}$ | Nguyên | $\{4, \dots, 25\}$ | `None` | `None` |
+| `min_samples_split` | $s_{\text{split}}$ | Nguyên | $\{2, \dots, 30\}$ | `2` | `2` |
+| `min_samples_leaf` | $s_{\text{leaf}}$ | Nguyên | $\{1, \dots, 20\}$ | `1` | `1` |
+| `max_features` | $f_{\max}$ | Thực | $[0.20, 1.00]$ | `'sqrt'` | `'sqrt'` |
+| `class_weight_pos` | $w_{\text{pos}}$ | Thực | $[1.00, 6.00]$ | `None` (`1.0`) | `'balanced'` |
+| `decision_threshold` | $\tau$ | Thực | $[0.20, 0.80]$ | `0.50` | `0.50` |
 
-### Phụ lục B. Bảng Số liệu Kiểm định Chi tiết 5 Hạt giống (`results/stability_multiseed.csv`)
+### Phụ lục B. Mã giả (Pseudocode) Thuật toán Tối ưu hóa Có Ràng buộc Tất định Đa hạt giống
 
-| Phương pháp | Seed | $F_{2,\text{test}}$ | $\text{FPR}_{\text{test}}$ | Precision | Recall | ROC-AUC | Cost/KH | Total Cost | Latency (ms) | $g_1$ (ms) | $g_2$ | Khả thi | TN / FP / FN / TP |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Baseline | `42` | 0.4033 | 0.0616 | 0.6303 | 0.3700 | 0.7506 | 0.7447 | 4,468 | 28.27 | +8.27 | -0.1584 | `False` | 4385 / 288 / 836 / 491 |
-| Baseline | `100` | 0.4057 | 0.0638 | 0.6242 | 0.3730 | 0.7547 | 0.7430 | 4,458 | 28.57 | +8.57 | -0.1562 | `False` | 4375 / 298 / 832 / 495 |
-| Baseline | `2024` | 0.4027 | 0.0636 | 0.6231 | 0.3700 | 0.7533 | 0.7462 | 4,477 | 27.80 | +7.80 | -0.1564 | `False` | 4376 / 297 / 836 / 491 |
-| Baseline | `777` | 0.4010 | 0.0593 | 0.6374 | 0.3670 | 0.7514 | 0.7462 | 4,477 | 27.89 | +7.89 | -0.1607 | `False` | 4396 / 277 / 840 / 487 |
-| Baseline | `999` | 0.4067 | 0.0603 | 0.6371 | 0.3730 | 0.7531 | 0.7403 | 4,442 | 28.56 | +8.56 | -0.1597 | `False` | 4391 / 282 / 832 / 495 |
-| Random Search | `42` | 0.5795 | 0.2009 | 0.4659 | 0.6172 | 0.7736 | 0.5798 | 3,479 | **27.52** | **+7.52** | -0.0191 | **`False`** | 3734 / 939 / 508 / 819 |
-| Random Search | `100` | 0.5786 | 0.1902 | 0.4771 | 0.6112 | 0.7734 | 0.5782 | 3,469 | 16.25 | -3.75 | -0.0298 | `True` | 3784 / 889 / 516 / 811 |
-| Random Search | `2024` | 0.5794 | 0.1979 | 0.4690 | 0.6157 | 0.7732 | 0.5792 | 3,475 | 17.83 | -2.17 | -0.0221 | `True` | 3748 / 925 / 510 / 817 |
-| Random Search | `777` | 0.5802 | 0.2007 | 0.4664 | 0.6179 | 0.7725 | 0.5788 | 3,473 | 17.85 | -2.15 | -0.0193 | `True` | 3735 / 938 / 507 / 820 |
-| Random Search | `999` | 0.5772 | 0.1973 | 0.4686 | 0.6127 | 0.7724 | 0.5820 | 3,492 | 15.72 | -4.28 | -0.0227 | `True` | 3751 / 922 / 514 / 813 |
-| **Optuna TPE** | `42` | **0.5860** | 0.2166 | 0.4533 | 0.6323 | 0.7728 | 0.5753 | 3,452 | **16.81** | -3.19 | -0.0034 | **`True`** | 3661 / 1012 / 488 / 839 |
-| **Optuna TPE** | `100` | **0.5907** | 0.2108 | 0.4612 | 0.6353 | 0.7723 | 0.5675 | 3,405 | **16.01** | -3.99 | -0.0092 | **`True`** | 3688 / 985 / 484 / 843 |
-| **Optuna TPE** | `2024` | **0.5829** | 0.2134 | 0.4549 | 0.6270 | 0.7729 | 0.5787 | 3,472 | **16.53** | -3.47 | -0.0066 | **`True`** | 3676 / 997 / 495 / 832 |
-| **Optuna TPE** | `777` | **0.5830** | 0.2114 | 0.4568 | 0.6262 | 0.7732 | 0.5780 | 3,468 | **15.94** | -4.06 | -0.0086 | **`True`** | 3685 / 988 / 496 / 831 |
-| **Optuna TPE** | `999` | **0.5884** | 0.2151 | 0.4559 | 0.6345 | 0.7737 | 0.5717 | 3,430 | **16.55** | -3.45 | -0.0049 | **`True`** | 3668 / 1005 / 485 / 842 |
+```text
+Algorithm 1: Deterministic Multi-Seed Constrained HPO & Threshold Optimization
+Input : Dataset (X, y), Search space Omega, Budget T = 40, Seeds S = [42, 100, 2024],
+        Constraints N_max = 100000, FPR_max = 0.22, Penalties lambda1 = 5.0, lambda2 = 10.0
+Output: Winning method M*, Optimal configuration x*, Multi-seed summary statistics
 
-*(Lưu ý: Tại `seed = 42`, đánh giá Test độc lập trong `summary_comparison.csv` ghi nhận độ trễ Optuna TPE là `17.00 ms` và Baseline là `27.35 ms`; lần đo lặp lại thứ hai trong vòng kiểm định `stability_multiseed.csv` ghi nhận tương ứng `16.81 ms` và `28.27 ms` do biến thiên hệ điều hành bình thường ở cấp mili-giây).*
-
-### Phụ lục C. Tái lập Toàn bộ Thực nghiệm & Cấu hình JSON Chuẩn
-
-Để tái tạo toàn bộ kết quả trên, thực thi lệnh duy nhất từ thư mục gốc của dự án:
-
-```bash
-python src/run_experiments.py
+1. Split (X, y) into (X_train, y_train) [80%] and locked (X_test, y_test) [20%] via StratifiedSplit(seed=42)
+2. Initialize single-source evaluation cache C <- {}
+3. For each seed s in S:
+     Create 3-Fold StratifiedKFold(n_splits=3, shuffle=True, random_state=s) on X_train
+     Evaluate Baseline_Default and Baseline_Balanced via EvaluateCV()
+     For each optimizer M in {RandomSampler(s), TPESampler(s, multivariate=True)}:
+       Initialize study history H <- []
+       For trial t = 0 .. T - 1:
+         If t < 10 or M is RandomSampler: sample x^(t) ~ Uniform(Omega) using seed s
+         Else: fit multivariate KDEs l(x), g(x) on H and choose x^(t) = argmax l(x)/g(x)
+         Compute F2_cv, FPR_cv, TotalNodes_cv = mean_k sum_b node_count(T_{k,b}) on 3-Fold CV
+         Compute deterministic penalty:
+           P_nodes = lambda1 * max(0, (TotalNodes_cv - N_max) / N_max)^2
+           P_fpr   = lambda2 * max(0, FPR_cv - FPR_max)^2
+           F_pen   = (1 - F2_cv) + P_nodes + P_fpr
+           Feasible = (TotalNodes_cv <= N_max) AND (FPR_cv <= FPR_max)
+         Log latency_ms (n_jobs=1, 3 warmup + median of 20 runs on batch 6000) for reporting only
+         Append (x^(t), F_pen, F2_cv, FPR_cv, TotalNodes_cv, Feasible) to H
+       Select x*_{M,s} = argmax_{x in H : Feasible(x)} F2_cv(x)   (fallback: argmin F_pen)
+     Verify 100% exact match on startup trials t = 0..9 between RandomSampler and TPESampler
+4. Evaluate each selected x*_{M,s} ONCE on locked (X_test, y_test) via cache C
+5. Dynamically select M* = argmax_M Mean_{s in S}(F2_cv(x*_{M,s}))   // No hardcoding
+6. Compute OOF Train threshold sensitivity on (X_train, y_train) and 5-seed RF stability using cache C
+7. Export CSV/JSON logs, 4 figures (300 DPI), and return (M*, x*_{M*,42})
 ```
 
-Tệp `results/best_config.json` lưu cấu hình tối ưu chuẩn để nạp trực tiếp vào hệ thống triển khai hoặc kiểm tra nhanh:
+### Phụ lục C. Kết quả Chi tiết từng Optimization Seed & Liên kết GitHub Repository
 
-```json
-{
-  "best_method": "Optuna TPE",
-  "best_params": {
-    "n_estimators": 71,
-    "max_depth": 21,
-    "min_samples_split": 16,
-    "min_samples_leaf": 19,
-    "max_features": 0.3589,
-    "class_weight_pos": 4.112,
-    "decision_threshold": 0.4592
-  },
-  "test_metrics": {
-    "f2_test": 0.586,
-    "fpr_test": 0.2166,
-    "precision_test": 0.4533,
-    "recall_test": 0.6323,
-    "expected_cost_test": 0.5753,
-    "total_cost_test": 3452,
-    "latency_ms_test": 17.0,
-    "is_feasible_test": true
-  }
-}
-```
+| Phương pháp | Seed | Trials khả thi | $F_{2,\text{CV}}$ | $\text{FPR}_{\text{CV}}$ | `Nodes_CV` | $F_{2,\text{test}}$ | $\text{FPR}_{\text{test}}$ | `Nodes_Test` | Latency 1T | Khả thi Test | Search (s) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Random Search` | `42` | `17/40` | `0.5807` | `0.1975` | `9,375` | `0.5795` | `0.2009` | `9,934` | `16.53 ms` | `True` | `86.42` |
+| `Random Search` | `100` | `16/40` | `0.5821` | `0.1976` | `98,490` | `0.5760` | `0.1954` | `133,142` | `53.75 ms` | `False` | `80.96` |
+| `Random Search` | `2024` | `8/40` | `0.5756` | `0.1942` | `2,565` | `0.5738` | `0.1930` | `2,580` | `10.90 ms` | `True` | `79.01` |
+| `Optuna TPE` | `42` | `28/40` | `0.5942` | `0.2190` | `20,688` | `0.5882` | `0.2251` | `22,669` | `21.02 ms` | `False` | `47.58` |
+| `Optuna TPE` | `100` | `17/40` | `0.5830` | `0.2058` | `23,534` | `0.5810` | `0.2084` | `25,554` | `29.59 ms` | **`True`** | `71.54` |
+| `Optuna TPE` | `2024` | `12/40` | `0.5847` | `0.2095` | `66,823` | `0.5813` | `0.2078` | `100,304` | `31.24 ms` | `False` | `62.47` |
+
+- **Đường dẫn GitHub Repository:** `https://github.com/nhatminh31082k-gif/optimization-rf-credit-risk`
+- **Phiên bản nộp cuối (Release/Tag):** `v1.0`
+- **Lệnh tái lập toàn bộ thực nghiệm:** `python -m src.run_experiments` (Python `3.13.2`, pin đầy đủ phiên bản tại `requirements.txt`).
+
+### Phụ lục D. Công cụ Hỗ trợ / AI Assistance
+Trong quá trình thực hiện bài tập lớn, sinh viên sử dụng công cụ AI (**Antigravity CLI / Gemini**) ở vai trò trợ lý kỹ thuật để hỗ trợ tổ chức cấu trúc mã nguồn `src/`, chuẩn hóa biểu đồ `matplotlib` và rà soát biên tập trình bày báo cáo. Toàn bộ các khâu khoa học cốt lõi đều do sinh viên trực tiếp kiểm toán, thực thi và xác minh độc lập trên mã nguồn và raw log:
+1. Kiểm tra chéo raw CSV log phát hiện nhiễu CPU làm lệch 2x–4x độ trễ wall-clock ở phiên bản thử nghiệm ban đầu, từ đó tái thiết kế ràng buộc sang tổng số nút cây tất định 100% (`MAX_TOTAL_NODES = 100,000`) và chuẩn hóa đo độ trễ báo cáo đơn luồng (`n_jobs=1`, 3 warmup + median 20 lần).
+2. Tự động kiểm chứng 10 startup trials (`0..9`) khớp 100% tuyệt đối giữa Random Search và Optuna TPE trên cả 3 optimization seeds `[42, 100, 2024]`, xóa bỏ hoàn toàn hardcode chọn phương pháp thắng.
+3. Kiểm tra chống rò rỉ dữ liệu tập Test: khóa chặt 6.000 mẫu Test khỏi HPO, chuyển toàn bộ quét độ nhạy ngưỡng sang 24.000 mẫu OOF Tập Train và tự trích xuất thống kê Failure Cases (479 FN / 1.052 FP) từ dữ liệu thực nghiệm.

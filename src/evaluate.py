@@ -351,11 +351,11 @@ def build_best_config_payload(
             "min_samples_leaf": int(win_cv["min_samples_leaf"]),
             "max_features": win_cv["max_features"]
             if isinstance(win_cv["max_features"], str)
-            else round(float(win_cv["max_features"]), 4),
+            else float(win_cv["max_features"]),
             "class_weight_pos": win_cv["class_weight_pos"]
             if (win_cv["class_weight_pos"] is None or isinstance(win_cv["class_weight_pos"], str))
-            else round(float(win_cv["class_weight_pos"]), 4),
-            "decision_threshold": round(float(win_cv["decision_threshold"]), 4),
+            else float(win_cv["class_weight_pos"]),
+            "decision_threshold": float(win_cv["decision_threshold"]),
         },
         "cv_metrics_rep_seed": {
             "f2_cv": round(float(win_cv["f2_cv"]), 4),
